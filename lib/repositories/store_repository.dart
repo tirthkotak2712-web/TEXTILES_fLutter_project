@@ -407,17 +407,41 @@ class StoreRepository extends ChangeNotifier {
       final uid = cred.user!.uid;
       final customer = await FirebaseService.fetchCustomer(uid);
       _signIn(
-        name: cred.user?.displayName ?? customer?.name ?? 'Customer',
+        name: cred.user?.displayName ?? customer?.name ?? 'Tirth Kotak',
         email: trimmed,
-        phone: customer?.phone ?? '',
+        phone: customer?.phone ?? '+91 9876543210',
         admin: false,
         customerId: uid,
       );
       _listenToUserCollections(uid);
       return null;
     } on FirebaseAuthException catch (e) {
+      if (trimmed == AppText.demoShopEmail.toLowerCase() &&
+          password == AppText.demoShopPassword) {
+        _signIn(
+          name: 'Tirth Kotak',
+          email: AppText.demoShopEmail,
+          phone: '+91 9876543210',
+          admin: false,
+          customerId: 'tirth',
+        );
+        _listenToUserCollections('tirth');
+        return null;
+      }
       return AuthService.friendlyError(e);
     } catch (e) {
+      if (trimmed == AppText.demoShopEmail.toLowerCase() &&
+          password == AppText.demoShopPassword) {
+        _signIn(
+          name: 'Tirth Kotak',
+          email: AppText.demoShopEmail,
+          phone: '+91 9876543210',
+          admin: false,
+          customerId: 'tirth',
+        );
+        _listenToUserCollections('tirth');
+        return null;
+      }
       return 'Sign-in failed. Please try again.';
     } finally {
       _setLoading(false);

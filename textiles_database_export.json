@@ -268,11 +268,11 @@
     }
   },
   "customers": {
-    "john": {
-      "id": "john",
-      "name": "John Doe",
-      "email": "tirth.kotak@gmail.com",
-      "phone": "9876543210",
+    "tirth": {
+      "id": "tirth",
+      "name": "Tirth Kotak",
+      "email": "tirthkotak2712@gmail.com",
+      "phone": "+91 9876543210",
       "joinedOn": "2026-01-15T00:00:00.000"
     },
     "jane": {
@@ -285,27 +285,27 @@
   },
   "orders": {
     "TX123456789": {
-      "customerId": "john",
-      "customerName": "John Doe",
+      "customerId": "tirth",
+      "customerName": "Tirth Kotak",
       "placedAt": "2026-05-12T10:30:00.000",
       "status": "pending",
       "shipping": 0.0,
       "tax": 0.0,
       "paymentMethod": "UPI",
       "paymentStatus": "Paid",
-      "address": "123, MG Road, Bangalore,\nKarnataka - 560001",
+      "address": "123, MG Road, Ahmedabad,\nGujarat - 380001",
       "total": 2198.0,
       "lines": [
         {
           "productId": "p-monkey",
-          "name": "T-Shirt",
+          "name": "Monkey Graphic Tee",
           "image": "assets/images/monkey_tee.jpg",
           "price": 899.0,
           "quantity": 1
         },
         {
           "productId": "p-flame",
-          "name": "Jacket",
+          "name": "Flame Denim Jacket",
           "image": "assets/images/flame_jacket.png",
           "price": 1299.0,
           "quantity": 1
@@ -314,17 +314,53 @@
       "timeline": {
         "pending": "2026-05-12T10:30:00.000"
       }
+    },
+    "TX123456788": {
+      "customerId": "tirth",
+      "customerName": "Tirth Kotak",
+      "placedAt": "2026-05-11T10:49:00.000",
+      "status": "shipped",
+      "shipping": 0.0,
+      "tax": 0.0,
+      "paymentMethod": "Card",
+      "paymentStatus": "Paid",
+      "address": "123, MG Road, Ahmedabad,\nGujarat - 380001",
+      "total": 1299.0,
+      "lines": [
+        {
+          "productId": "p-stripe",
+          "name": "Classic Stripe Shirt",
+          "image": "assets/images/stripe_shirt.jpg",
+          "price": 1299.0,
+          "quantity": 1
+        }
+      ],
+      "timeline": {
+        "pending": "2026-05-12T10:30:00.000",
+        "confirmed": "2026-05-13T10:49:00.000",
+        "packed": "2026-05-14T11:30:00.000",
+        "shipped": "2026-05-15T00:49:00.000"
+      }
     }
   },
   "reviews": {
     "r1": {
       "id": "r1",
       "productName": "Monkey Graphic Tee",
-      "customerName": "John Doe",
+      "customerName": "Tirth Kotak",
       "date": "2026-05-12T00:00:00.000",
       "stars": 5,
       "comment": "Great quality & perfect fit.",
       "status": "approved"
+    }
+  },
+  "payments": {
+    "PAY123456": {
+      "id": "PAY123456",
+      "customerName": "Tirth Kotak",
+      "date": "2026-05-12T00:00:00.000",
+      "amount": 2198.0,
+      "status": "Success"
     }
   }
 }
