@@ -25,6 +25,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _hidePassword = true;
   bool _hideConfirm = true;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -36,15 +37,18 @@ class _SignupScreenState extends State<SignupScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final error = context.read<StoreRepository>().signUp(
+    setState(() => _busy = true);
+    final error = await context.read<StoreRepository>().signUp(
           name: _name.text,
           email: _email.text,
           phone: _phone.text,
           password: _password.text,
           confirm: _confirm.text,
         );
+    if (!mounted) return;
+    setState(() => _busy = false);
     if (error != null) {
       showAppMessage(context, error);
       return;
@@ -109,7 +113,8 @@ class _SignupScreenState extends State<SignupScreen> {
                     controller: _phone,
                     keyboardType: TextInputType.phone,
                     validator: AppValidators.phone,
-                    decoration: AppStyles.field(hint: 'Enter your phone number'),
+                    decoration:
+                        AppStyles.field(hint: 'Enter your phone number'),
                   ),
                   _label('Password'),
                   TextFormField(
@@ -119,8 +124,13 @@ class _SignupScreenState extends State<SignupScreen> {
                     decoration: AppStyles.field(
                       hint: 'Enter your password',
                       suffix: IconButton(
-                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                        icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () =>
+                            setState(() => _hidePassword = !_hidePassword),
+                        icon: Icon(
+                          _hidePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                   ),
@@ -128,12 +138,18 @@ class _SignupScreenState extends State<SignupScreen> {
                   TextFormField(
                     controller: _confirm,
                     obscureText: _hideConfirm,
-                    validator: (value) => AppValidators.confirmPassword(value, _password.text),
+                    validator: (value) =>
+                        AppValidators.confirmPassword(value, _password.text),
                     decoration: AppStyles.field(
                       hint: 'Confirm your password',
                       suffix: IconButton(
-                        onPressed: () => setState(() => _hideConfirm = !_hideConfirm),
-                        icon: Icon(_hideConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () =>
+                            setState(() => _hideConfirm = !_hideConfirm),
+                        icon: Icon(
+                          _hideConfirm
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                   ),
@@ -141,7 +157,12 @@ class _SignupScreenState extends State<SignupScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            PrimaryButton(label: 'Create Account', onPressed: _submit),
+            _busy
+                ? const Center(child: CircularProgressIndicator())
+                : PrimaryButton(
+                    label: 'Create Account',
+                    onPressed: _submit,
+                  ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -151,7 +172,10 @@ class _SignupScreenState extends State<SignupScreen> {
                   onTap: () => Navigator.pop(context),
                   child: const Text(
                     'Login',
-                    style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      color: AppColors.green,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],

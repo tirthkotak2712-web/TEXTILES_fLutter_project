@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper Functions ─────────────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (request.auth.token.keys().hasAny(['admin']) && request.auth.token.admin == true) ||
+        (request.auth.token.keys().hasAny(['email']) && request.auth.token.email == 'admin@textiles.com') ||
+        exists(/databases/$(database)/documents/roles_admins/$(request.auth.uid))
+      );
+    }
+
+    // ─── Public Catalogs (Readable by all, writable only by admin) ────────────
+
+    // Products: store products catalog
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Categories: store categories
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Banners: promotional store banners
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Store Settings: global app settings (shippingFee, taxRate, currency, seeded)
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ─── Coupons (Authenticated users can read, only admin can manage) ────────
+    match /coupons/{couponId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ─── Reviews (Publicly readable, authenticated users can write reviews) ───
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        request.resource.data.stars >= 1 &&
+        request.resource.data.stars <= 5;
+      allow update, delete: if isAdmin();
+    }
+
+    // ─── Orders (Customers read/create their own, admins manage all) ───────────
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.customerId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.customerId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // ─── Customer Profiles (Users manage their own profile, admins inspect) ───
+    match /customers/{customerId} {
+      allow read: if isAdmin() || isOwner(customerId);
+      allow create, update: if isOwner(customerId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ─── Payments (Logged upon order completion) ──────────────────────────────
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+
+    // ─── User-Specific Subcollections (strictly private to the user) ──────────
+    match /users/{userId} {
+      allow read, write: if isOwner(userId) || isAdmin();
+
+      // User Shopping Cart
+      match /cart/{cartItemId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // User Shipping Addresses
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // User Wishlist
+      match /wishlist/{productId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // ─── Default Deny ────────────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: false;
+    }
+  }
+}

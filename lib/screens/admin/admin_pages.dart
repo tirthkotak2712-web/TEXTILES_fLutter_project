@@ -167,13 +167,13 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
     );
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_images.isEmpty) {
       showAppMessage(context, 'Add at least one product image.');
       return;
     }
-    context.read<StoreRepository>().saveProduct(
+    await context.read<StoreRepository>().saveProduct(
           id: widget.product?.id,
           name: _name.text.trim(),
           category: _category,
@@ -183,6 +183,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
           description: _description.text.trim(),
           image: _images.first,
         );
+    if (!mounted) return;
     showAppMessage(context, widget.product == null ? 'Product added.' : 'Product updated.');
     Navigator.pop(context);
   }
@@ -300,7 +301,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
             if (!RegExp(r'^[0-9]+(\.[0-9]{1,2})?$').hasMatch(text)) return 'Enter a valid amount.';
             return null;
           },
-          decoration: AppStyles.field(hint: '0', prefix: const Text('₹ ')),
+          decoration: AppStyles.field(hint: '0', prefix: const Text('Ã¢â€šÂ¹ ')),
         ),
       ],
     );
@@ -555,7 +556,7 @@ class AdminOrderDetailsScreen extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: SizedBox(width: 56, height: 56, child: CatalogImage(image: line.image, radius: 8)),
               title: Text(line.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-              trailing: Text('${Format.inr(line.price)} × ${line.quantity}'),
+              trailing: Text('${Format.inr(line.price)} Ãƒâ€” ${line.quantity}'),
             ),
           _line('Total Amount', Format.inr(order.total)),
           const SizedBox(height: 12),
@@ -957,7 +958,7 @@ class AdminCouponsScreen extends StatelessWidget {
     );
     if (saved != true || !context.mounted) return;
     if (!AppValidators.promoPattern.hasMatch(code.text.trim())) {
-      showAppMessage(context, 'Code must start with a letter and use 4–15 letters or numbers.');
+      showAppMessage(context, 'Code must start with a letter and use 4Ã¢â‚¬â€œ15 letters or numbers.');
       return;
     }
     final percentValue = int.tryParse(percent.text.trim());

@@ -30,6 +30,14 @@ class OrderLine {
 
   double get lineTotal => price * quantity;
 
+  factory OrderLine.fromJson(Map<String, dynamic> json) => OrderLine(
+        productId: json['productId'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        image: json['image'] as String? ?? '',
+        price: (json['price'] as num? ?? 0).toDouble(),
+        quantity: (json['quantity'] as num? ?? 1).toInt(),
+      );
+
   Map<String, dynamic> toJson() => {
         'productId': productId,
         'name': name,

@@ -26,6 +26,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController(text: AppText.demoShopEmail);
   final _password = TextEditingController(text: AppText.demoShopPassword);
   bool _obscure = true;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -60,18 +61,22 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final error = store.login(email: _email.text, password: _password.text);
+    setState(() => _busy = true);
+    final error = await store.login(
+      email: _email.text,
+      password: _password.text,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
     if (error != null) {
-      if (!mounted) return;
       showAppMessage(context, error);
       return;
     }
     await SavedLogin.save(email: _email.text, password: _password.text);
     TextInput.finishAutofillContext(shouldSave: true);
     if (!mounted) return;
-    final home = store.isAdmin
-        ? const AdminDashboardScreen()
-        : const UserShell();
+    final home =
+        store.isAdmin ? const AdminDashboardScreen() : const UserShell();
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute<void>(builder: (_) => home),
@@ -114,56 +119,62 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  const Text(
-                    'Email',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [
-                      AutofillHints.username,
-                      AutofillHints.email,
-                    ],
-                    textInputAction: TextInputAction.next,
-                    validator: AppValidators.email,
-                    decoration: AppStyles.field(hint: 'Enter your email'),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Password',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: _obscure,
-                    autofillHints: const [AutofillHints.password],
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _enter(false),
-                    validator: (value) => AppValidators.requiredPassword(
-                      value,
-                      label: 'Enter your password.',
+                    const Text(
+                      'Email',
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
-                    decoration: AppStyles.field(
-                      hint: 'Enter your password',
-                      suffix: IconButton(
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(
-                          _obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email,
+                      ],
+                      textInputAction: TextInputAction.next,
+                      validator: AppValidators.email,
+                      decoration: AppStyles.field(hint: 'Enter your email'),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Password',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _password,
+                      obscureText: _obscure,
+                      autofillHints: const [AutofillHints.password],
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _enter(false),
+                      validator: (value) => AppValidators.requiredPassword(
+                        value,
+                        label: 'Enter your password.',
+                      ),
+                      decoration: AppStyles.field(
+                        hint: 'Enter your password',
+                        suffix: IconButton(
+                          onPressed: () =>
+                              setState(() => _obscure = !_obscure),
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 18),
-            PrimaryButton(label: 'Login', onPressed: () => _enter(false)),
+            _busy
+                ? const Center(child: CircularProgressIndicator())
+                : PrimaryButton(
+                    label: 'Login',
+                    onPressed: () => _enter(false),
+                  ),
             Align(
               alignment: Alignment.center,
               child: TextButton(

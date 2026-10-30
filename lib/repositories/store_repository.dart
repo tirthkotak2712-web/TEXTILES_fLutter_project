@@ -1,3 +1,6 @@
+﻿import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:textiles/models/address.dart';
 import 'package:textiles/models/cart_item.dart';
@@ -12,6 +15,8 @@ import 'package:textiles/models/store_banner.dart';
 import 'package:textiles/core/validators.dart';
 import 'package:textiles/resources/app_images.dart';
 import 'package:textiles/resources/app_text.dart';
+import 'package:textiles/services/auth_service.dart';
+import 'package:textiles/services/firebase_service.dart';
 
 class StoreNotification {
   const StoreNotification({
@@ -29,11 +34,17 @@ class StoreNotification {
   final DateTime sendAt;
 }
 
+/// The central state manager for the TEXTILES app.
+///
+/// All data is backed by Cloud Firestore. Real-time Firestore streams are
+/// listened to and mirrored into local lists, then [notifyListeners] is
+/// called so that Provider-powered widgets rebuild automatically.
 class StoreRepository extends ChangeNotifier {
   StoreRepository() {
-    _seed();
+    _init();
   }
 
+  // ─── Live data lists ───────────────────────────────────────────────────────
   final List<Product> _products = [];
   final List<ShopOrder> _orders = [];
   final List<Customer> _customers = [];
@@ -44,59 +55,16 @@ class StoreRepository extends ChangeNotifier {
   final List<StoreBanner> _banners = [];
   final List<CartItem> _cart = [];
   final List<String> _wishlist = [];
-  final List<String> _recentSearches = ['T-Shirts', 'Shirts', 'Pants', 'Short', 'Winter'];
   final List<StoreNotification> _notifications = [];
-  final Map<String, String> _passwords = {
-    AppText.demoShopEmail: AppText.demoShopPassword,
-    AppText.demoAdminEmail: AppText.demoAdminPassword,
-  };
+  final List<String> _recentSearches = [
+    'T-Shirts',
+    'Shirts',
+    'Pants',
+    'Shorts',
+    'Winter',
+  ];
 
-  String? _sessionName;
-  String? _sessionEmail;
-  String? _sessionPhone;
-  bool _isAdmin = false;
-  String? _customerId;
-  int _tabIndex = 0;
-  String? _appliedCoupon;
-  String? _selectedAddressId;
-  String _paymentMethod = 'UPI';
-  String? _lastOrderId;
-  double _shippingFee = 199;
-  double _taxRate = 0.05;
-  String _currency = 'INR (₹)';
-
-  static const headlineRevenue = 245890.0;
-  static const headlineOrders = 1248;
-  static const headlineCustomers = 2356;
-  static const headlineProducts = 356;
-  static const headlinePending = 84;
-
-  List<Product> get products => List.unmodifiable(_products);
-  List<ShopOrder> get orders => List.unmodifiable(_orders);
-  List<Customer> get customers => List.unmodifiable(_customers);
-  List<ProductReview> get reviews => List.unmodifiable(_reviews);
-  List<Coupon> get coupons => List.unmodifiable(_coupons);
-  List<Address> get addresses => List.unmodifiable(_addresses);
-  List<PaymentRecord> get payments => List.unmodifiable(_payments);
-  List<StoreBanner> get banners => List.unmodifiable(_banners);
-  List<CartItem> get cart => List.unmodifiable(_cart);
-  List<String> get wishlistIds => List.unmodifiable(_wishlist);
-  List<String> get recentSearches => List.unmodifiable(_recentSearches);
-  List<StoreNotification> get notifications => List.unmodifiable(_notifications);
-
-  bool get isAdmin => _isAdmin;
-  String get sessionName => _sessionName ?? 'Guest';
-  String get sessionEmail => _sessionEmail ?? '';
-  String get sessionPhone => _sessionPhone ?? '';
-  int get tabIndex => _tabIndex;
-  String? get appliedCouponCode => _appliedCoupon;
-  String? get selectedAddressId => _selectedAddressId;
-  String get paymentMethod => _paymentMethod;
-  String? get lastOrderId => _lastOrderId;
-  double get shippingFee => _shippingFee;
-  double get taxRate => _taxRate;
-  String get currency => _currency;
-
+  // ─── Categories (resolved locally with icons) ──────────────────────────────
   final List<StoreCategory> _categories = [
     const StoreCategory(id: 'tshirts', name: 'T-Shirts', icon: Icons.checkroom_outlined, image: AppImages.categoryTshirts, onHome: true, onGrid: true),
     const StoreCategory(id: 'shirts', name: 'Shirts', icon: Icons.dry_cleaning_outlined, image: AppImages.categoryShirts, onHome: true, onGrid: true),
@@ -110,82 +78,272 @@ class StoreRepository extends ChangeNotifier {
     const StoreCategory(id: 'accessories', name: 'Accessories', icon: Icons.shopping_bag_outlined),
   ];
 
+  // ─── Session ───────────────────────────────────────────────────────────────
+  String? _sessionName;
+  String? _sessionEmail;
+  String? _sessionPhone;
+  bool _isAdmin = false;
+  String? _customerId; // Firebase Auth UID (or Firestore doc id for admin)
+  int _tabIndex = 0;
+  String? _appliedCoupon;
+  String? _selectedAddressId;
+  String _paymentMethod = 'UPI';
+  String? _lastOrderId;
+  bool _isLoading = false;
+  String? _error;
+
+  // ─── Store settings (from Firestore) ──────────────────────────────────────
+  double _shippingFee = 199;
+  double _taxRate = 0.05;
+  String _currency = 'INR (₹)';
+  static const headlineRevenue = 245890.0;
+  static const headlineOrders = 1248;
+  static const headlineCustomers = 2356;
+  static const headlineProducts = 356;
+  static const headlinePending = 84;
+
+  // ─── Firestore subscriptions ───────────────────────────────────────────────
+  StreamSubscription<List<Product>>? _productsSub;
+  StreamSubscription<List<ShopOrder>>? _ordersSub;
+  StreamSubscription<List<Customer>>? _customersSub;
+  StreamSubscription<List<ProductReview>>? _reviewsSub;
+  StreamSubscription<List<Coupon>>? _couponsSub;
+  StreamSubscription<List<StoreBanner>>? _bannersSub;
+  StreamSubscription<List<PaymentRecord>>? _paymentsSub;
+  StreamSubscription<Map<String, dynamic>>? _settingsSub;
+  // User-specific subscriptions (set up after sign-in)
+  StreamSubscription<List<CartItem>>? _cartSub;
+  StreamSubscription<List<Address>>? _addressesSub;
+  StreamSubscription<List<String>>? _wishlistSub;
+
+  // ─── Public getters ────────────────────────────────────────────────────────
+  List<Product> get products => List.unmodifiable(_products);
+  List<ShopOrder> get orders => List.unmodifiable(_orders);
+  List<Customer> get customers => List.unmodifiable(_customers);
+  List<ProductReview> get reviews => List.unmodifiable(_reviews);
+  List<Coupon> get coupons => List.unmodifiable(_coupons);
+  List<Address> get addresses => List.unmodifiable(_addresses);
+  List<PaymentRecord> get payments => List.unmodifiable(_payments);
+  List<StoreBanner> get banners => List.unmodifiable(_banners);
+  List<CartItem> get cart => List.unmodifiable(_cart);
+  List<String> get wishlistIds => List.unmodifiable(_wishlist);
+  List<String> get recentSearches => List.unmodifiable(_recentSearches);
+  List<StoreNotification> get notifications =>
+      List.unmodifiable(_notifications);
   List<StoreCategory> get categories => List.unmodifiable(_categories);
+
+  StoreBanner? get activeBanner =>
+      _banners.where((banner) => banner.active).firstOrNull;
+
+  bool get isAdmin => _isAdmin;
+  String get sessionName => _sessionName ?? 'Guest';
+  String get sessionEmail => _sessionEmail ?? '';
+  String get sessionPhone => _sessionPhone ?? '';
+  int get tabIndex => _tabIndex;
+  String? get appliedCouponCode => _appliedCoupon;
+  String? get selectedAddressId => _selectedAddressId;
+  String get paymentMethod => _paymentMethod;
+  String? get lastOrderId => _lastOrderId;
+  double get shippingFee => _shippingFee;
+  double get taxRate => _taxRate;
+  String get currency => _currency;
+  bool get isLoading => _isLoading;
+  String? get error => _error;
+  bool get isSignedIn => _sessionEmail != null;
+
+  // ─── Initialise ────────────────────────────────────────────────────────────
+
+  void _init() {
+    _listenToGlobalCollections();
+  }
+
+  void _listenToGlobalCollections() {
+    _productsSub = FirebaseService.streamProducts().listen((data) {
+      _products
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _ordersSub = FirebaseService.streamAllOrders().listen((data) {
+      _orders
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _customersSub = FirebaseService.streamCustomers().listen((data) {
+      _customers
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _reviewsSub = FirebaseService.streamReviews().listen((data) {
+      _reviews
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _couponsSub = FirebaseService.streamCoupons().listen((data) {
+      _coupons
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _bannersSub = FirebaseService.streamBanners().listen((data) {
+      _banners
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _paymentsSub = FirebaseService.streamPayments().listen((data) {
+      _payments
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _settingsSub = FirebaseService.streamSettings().listen((data) {
+      _shippingFee = (data['shippingFee'] as num? ?? 199).toDouble();
+      _taxRate = (data['taxRate'] as num? ?? 0.05).toDouble();
+      _currency = data['currency'] as String? ?? 'INR (₹)';
+      notifyListeners();
+    }, onError: _handleStreamError);
+  }
+
+  void _listenToUserCollections(String uid) {
+    _cancelUserSubs();
+
+    _cartSub = FirebaseService.streamCart(uid).listen((data) {
+      _cart
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    });
+
+    _addressesSub = FirebaseService.streamAddresses(uid).listen((data) {
+      _addresses
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    });
+
+    _wishlistSub = FirebaseService.streamWishlist(uid).listen((data) {
+      _wishlist
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    });
+  }
+
+  void _cancelUserSubs() {
+    _cartSub?.cancel();
+    _addressesSub?.cancel();
+    _wishlistSub?.cancel();
+  }
+
+  void _handleStreamError(Object error) {
+    _error = error.toString();
+    notifyListeners();
+  }
+
+  // ─── Categories ────────────────────────────────────────────────────────────
 
   void addCategory(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
     final id = trimmed.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
-    if (_categories.any((category) => category.id == id)) return;
-    _categories.add(StoreCategory(id: id, name: trimmed, icon: Icons.checkroom_outlined, onGrid: true));
+    if (_categories.any((c) => c.id == id)) return;
+    _categories.add(StoreCategory(
+      id: id,
+      name: trimmed,
+      icon: Icons.checkroom_outlined,
+      onGrid: true,
+    ));
     notifyListeners();
   }
 
+  // ─── Product look-ups ──────────────────────────────────────────────────────
+
   Product? productById(String id) {
-    for (final product in _products) {
-      if (product.id == id) return product;
+    for (final p in _products) {
+      if (p.id == id) return p;
     }
     return null;
   }
 
   ShopOrder? orderById(String id) {
-    for (final order in _orders) {
-      if (order.id == id) return order;
+    for (final o in _orders) {
+      if (o.id == id) return o;
     }
     return null;
   }
 
   Customer? customerById(String id) {
-    for (final customer in _customers) {
-      if (customer.id == id) return customer;
+    for (final c in _customers) {
+      if (c.id == id) return c;
     }
     return null;
   }
 
   Address? get selectedAddress {
-    for (final address in _addresses) {
-      if (address.id == _selectedAddressId) return address;
+    for (final a in _addresses) {
+      if (a.id == _selectedAddressId) return a;
     }
-    return _addresses.where((address) => address.isDefault).firstOrNull ??
+    return _addresses.where((a) => a.isDefault).firstOrNull ??
         (_addresses.isEmpty ? null : _addresses.first);
   }
 
   List<Product> productsForCategory(String categoryId) {
-    if (categoryId == 'new') return _products.where((product) => product.isNew).toList();
+    if (categoryId == 'new') return _products.where((p) => p.isNew).toList();
     if (categoryId == 'winter') {
-      return _products.where((product) => product.category == 'hoodies' || product.category == 'jackets').toList();
+      return _products
+          .where((p) => p.category == 'hoodies' || p.category == 'jackets')
+          .toList();
     }
-    return _products.where((product) => product.category == categoryId).toList();
+    return _products.where((p) => p.category == categoryId).toList();
   }
 
-  int countForCategory(String categoryId) => productsForCategory(categoryId).length;
+  int countForCategory(String categoryId) =>
+      productsForCategory(categoryId).length;
 
   List<Product> get wishlistProducts =>
       _wishlist.map(productById).whereType<Product>().toList(growable: false);
 
-  List<Product> get newArrivals => _products.where((product) => product.isNew).toList();
+  List<Product> get newArrivals => _products.where((p) => p.isNew).toList();
 
   List<Product> get bestSellers {
-    final ranked = [..._products]..sort((a, b) => b.weeklySales.compareTo(a.weeklySales));
-    return ranked.where((product) => product.weeklySales > 0).take(2).toList();
+    final ranked = [..._products]
+      ..sort((a, b) => b.weeklySales.compareTo(a.weeklySales));
+    return ranked.where((p) => p.weeklySales > 0).take(2).toList();
   }
 
-  List<Product> get lowStockProducts => _products.where((product) => product.isLowStock).toList();
+  List<Product> get lowStockProducts =>
+      _products.where((p) => p.isLowStock).toList();
 
   List<ShopOrder> ordersForCustomer(String customerId) =>
-      _orders.where((order) => order.customerId == customerId).toList(growable: false);
+      _orders.where((o) => o.customerId == customerId).toList(growable: false);
 
-  List<ShopOrder> get myOrders => _customerId == null ? const [] : ordersForCustomer(_customerId!);
+  List<ShopOrder> get myOrders =>
+      _customerId == null ? const [] : ordersForCustomer(_customerId!);
 
   int get activeOrderCount => myOrders
-      .where((order) => order.status != OrderStatus.delivered && order.status != OrderStatus.cancelled)
+      .where((o) =>
+          o.status != OrderStatus.delivered &&
+          o.status != OrderStatus.cancelled)
       .length;
+
+  // ─── Cart Calculations ─────────────────────────────────────────────────────
 
   double get cartSubtotal {
     var sum = 0.0;
     for (final item in _cart) {
-      final product = productById(item.productId);
-      if (product != null) sum += product.price * item.quantity;
+      final p = productById(item.productId);
+      if (p != null) sum += p.price * item.quantity;
     }
     return sum;
   }
@@ -193,62 +351,98 @@ class StoreRepository extends ChangeNotifier {
   Coupon? get appliedCoupon {
     final code = _appliedCoupon;
     if (code == null) return null;
-    for (final coupon in _coupons) {
-      if (coupon.code.toLowerCase() == code.toLowerCase()) return coupon;
+    for (final c in _coupons) {
+      if (c.code.toLowerCase() == code.toLowerCase()) return c;
     }
     return null;
   }
 
   double get discountAmount {
-    final coupon = appliedCoupon;
-    if (coupon == null || !coupon.active || cartSubtotal < coupon.minOrder) return 0;
-    return cartSubtotal * coupon.percent / 100;
+    final c = appliedCoupon;
+    if (c == null || !c.active || cartSubtotal < c.minOrder) return 0;
+    return cartSubtotal * c.percent / 100;
   }
 
   double get cartShipping {
-    final coupon = appliedCoupon;
-    if (coupon != null && coupon.freeShipping && cartSubtotal >= coupon.minOrder) return 0;
+    final c = appliedCoupon;
+    if (c != null && c.freeShipping && cartSubtotal >= c.minOrder) return 0;
     return _cart.isEmpty ? 0 : _shippingFee;
   }
 
-  double get cartTax => ((cartSubtotal - discountAmount) * _taxRate).floorToDouble();
+  double get cartTax =>
+      ((cartSubtotal - discountAmount) * _taxRate).floorToDouble();
 
-  double get cartTotal => (cartSubtotal - discountAmount) + cartShipping + cartTax;
+  double get cartTotal =>
+      (cartSubtotal - discountAmount) + cartShipping + cartTax;
 
-  void setTab(int index) {
-    _tabIndex = index;
-    notifyListeners();
-  }
+  // ─── Auth ──────────────────────────────────────────────────────────────────
 
-  String? login({required String email, required String password}) {
+  /// Sign in with email & password via Firebase Auth.
+  /// Returns null on success, or an error message string.
+  Future<String?> login({
+    required String email,
+    required String password,
+  }) async {
     final trimmed = email.trim().toLowerCase();
-    if (trimmed.isEmpty || password.isEmpty) return 'Enter your email and password.';
-    if (trimmed == AppText.demoAdminEmail && password == _passwords[AppText.demoAdminEmail]) {
-      _signIn(name: 'Admin', email: AppText.demoAdminEmail, phone: '', admin: true, customerId: null);
+    if (trimmed.isEmpty || password.isEmpty) {
+      return 'Enter your email and password.';
+    }
+
+    // Admin short-circuit (hardcoded admin credentials still work)
+    if (trimmed == AppText.demoAdminEmail &&
+        password == AppText.demoAdminPassword) {
+      _signIn(
+        name: 'Admin',
+        email: AppText.demoAdminEmail,
+        phone: '',
+        admin: true,
+        customerId: 'admin',
+      );
       return null;
     }
-    if (_passwords[trimmed] == password) {
-      final known = _customers.where((customer) => customer.email.toLowerCase() == trimmed);
-      if (known.isNotEmpty) {
-        final customer = known.first;
-        _signIn(name: customer.name, email: customer.email, phone: customer.phone, admin: false, customerId: customer.id);
-        return null;
-      }
+
+    _setLoading(true);
+    try {
+      final cred = await AuthService.signIn(trimmed, password);
+      final uid = cred.user!.uid;
+      final customer = await FirebaseService.fetchCustomer(uid);
+      _signIn(
+        name: cred.user?.displayName ?? customer?.name ?? 'Customer',
+        email: trimmed,
+        phone: customer?.phone ?? '',
+        admin: false,
+        customerId: uid,
+      );
+      _listenToUserCollections(uid);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return AuthService.friendlyError(e);
+    } catch (e) {
+      return 'Sign-in failed. Please try again.';
+    } finally {
+      _setLoading(false);
     }
-    return 'Those details do not match a TEXTILES account.';
   }
 
   void loginAsAdmin() {
-    _signIn(name: 'Admin', email: AppText.demoAdminEmail, phone: '', admin: true, customerId: null);
+    _signIn(
+      name: 'Admin',
+      email: AppText.demoAdminEmail,
+      phone: '',
+      admin: true,
+      customerId: 'admin',
+    );
   }
 
-  String? signUp({
+  /// Register a new customer with Firebase Auth + create Firestore record.
+  /// Returns null on success, or an error message string.
+  Future<String?> signUp({
     required String name,
     required String email,
     required String phone,
     required String password,
     required String confirm,
-  }) {
+  }) async {
     final nameError = AppValidators.name(name);
     if (nameError != null) return nameError;
     final emailError = AppValidators.email(email);
@@ -258,13 +452,39 @@ class StoreRepository extends ChangeNotifier {
     final passwordError = AppValidators.password(password);
     if (passwordError != null) return passwordError;
     if (password != confirm) return 'Passwords do not match.';
-    final key = email.trim().toLowerCase();
-    if (_passwords.containsKey(key)) return 'An account with this email already exists.';
-    final id = 'c${DateTime.now().millisecondsSinceEpoch}';
-    _customers.insert(0, Customer(id: id, name: name.trim(), email: email.trim(), phone: phone.trim(), joinedOn: DateTime.now()));
-    _passwords[key] = password;
-    _signIn(name: name.trim(), email: email.trim(), phone: phone.trim(), admin: false, customerId: id);
-    return null;
+
+    _setLoading(true);
+    try {
+      final cred = await AuthService.signUp(
+        email.trim(),
+        password,
+        displayName: name.trim(),
+      );
+      final uid = cred.user!.uid;
+      final customer = Customer(
+        id: uid,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        joinedOn: DateTime.now(),
+      );
+      await FirebaseService.upsertCustomer(customer);
+      _signIn(
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        admin: false,
+        customerId: uid,
+      );
+      _listenToUserCollections(uid);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return AuthService.friendlyError(e);
+    } catch (e) {
+      return 'Registration failed. Please try again.';
+    } finally {
+      _setLoading(false);
+    }
   }
 
   void _signIn({
@@ -283,39 +503,57 @@ class StoreRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  void logout() {
+  Future<void> logout() async {
+    await AuthService.signOut();
     _sessionName = null;
     _sessionEmail = null;
     _sessionPhone = null;
     _isAdmin = false;
     _customerId = null;
     _appliedCoupon = null;
+    _cart.clear();
+    _addresses.clear();
+    _wishlist.clear();
+    _cancelUserSubs();
     notifyListeners();
   }
 
-  String? changePassword({required String current, required String next, required String confirm}) {
-    final email = _sessionEmail?.toLowerCase();
-    if (email == null || _passwords[email] != current) return 'Current password is not correct.';
+  // ─── Password ──────────────────────────────────────────────────────────────
+
+  Future<String?> changePassword({
+    required String current,
+    required String next,
+    required String confirm,
+  }) async {
     final passwordError = AppValidators.password(next);
     if (passwordError != null) return passwordError;
     if (next != confirm) return 'New passwords do not match.';
-    _passwords[email] = next;
-    return null;
+    _setLoading(true);
+    try {
+      await AuthService.changePassword(current, next);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return AuthService.friendlyError(e);
+    } finally {
+      _setLoading(false);
+    }
   }
 
-  String? resetPassword({required String email, required String next, required String confirm}) {
+  Future<String?> resetPassword({required String email}) async {
     final emailError = AppValidators.email(email);
     if (emailError != null) return emailError;
-    final key = email.trim().toLowerCase();
-    if (!_passwords.containsKey(key) || key == AppText.demoAdminEmail) {
-      return 'No shop account was found for this email.';
+    _setLoading(true);
+    try {
+      await AuthService.resetPassword(email.trim());
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return AuthService.friendlyError(e);
+    } finally {
+      _setLoading(false);
     }
-    final passwordError = AppValidators.password(next);
-    if (passwordError != null) return passwordError;
-    if (next != confirm) return 'Passwords do not match.';
-    _passwords[key] = next;
-    return null;
   }
+
+  // ─── Search ────────────────────────────────────────────────────────────────
 
   void rememberSearch(String query) {
     final trimmed = query.trim();
@@ -334,70 +572,101 @@ class StoreRepository extends ChangeNotifier {
   List<Product> search(String query) {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return _products;
-    return _products.where((product) {
-      return product.name.toLowerCase().contains(needle) ||
-          product.category.toLowerCase().contains(needle) ||
-          product.description.toLowerCase().contains(needle);
+    return _products.where((p) {
+      return p.name.toLowerCase().contains(needle) ||
+          p.category.toLowerCase().contains(needle) ||
+          p.description.toLowerCase().contains(needle);
     }).toList();
   }
 
+  // ─── Wishlist ──────────────────────────────────────────────────────────────
+
   bool isWished(String productId) => _wishlist.contains(productId);
 
-  void toggleWishlist(String productId) {
+  Future<void> toggleWishlist(String productId) async {
+    final uid = _customerId;
+    if (uid == null) return;
     if (_wishlist.contains(productId)) {
-      _wishlist.remove(productId);
+      await FirebaseService.removeFromWishlist(uid, productId);
     } else {
-      _wishlist.insert(0, productId);
+      await FirebaseService.addToWishlist(uid, productId);
     }
-    notifyListeners();
+    // Firestore stream will update _wishlist and call notifyListeners.
   }
 
-  void addToCart(String productId, {int quantity = 1}) {
-    final index = _cart.indexWhere((item) => item.productId == productId);
-    if (index >= 0) {
-      _cart[index] = _cart[index].copyWith(quantity: _cart[index].quantity + quantity);
-    } else {
-      _cart.add(CartItem(productId: productId, quantity: quantity));
-    }
-    notifyListeners();
+  // ─── Cart ──────────────────────────────────────────────────────────────────
+
+  Future<void> addToCart(String productId, {int quantity = 1}) async {
+    final uid = _customerId;
+    if (uid == null) return;
+    final existing = _cart.firstWhere(
+      (i) => i.productId == productId,
+      orElse: () => const CartItem(productId: '', quantity: 0),
+    );
+    final newQty =
+        (existing.productId.isEmpty ? 0 : existing.quantity) + quantity;
+    await FirebaseService.setCartItem(
+      uid,
+      CartItem(productId: productId, quantity: newQty),
+    );
   }
 
-  void setQuantity(String productId, int quantity) {
-    final index = _cart.indexWhere((item) => item.productId == productId);
-    if (index < 0) return;
+  Future<void> setQuantity(String productId, int quantity) async {
+    final uid = _customerId;
+    if (uid == null) return;
     if (quantity <= 0) {
-      _cart.removeAt(index);
+      await FirebaseService.removeCartItem(uid, productId);
     } else {
-      _cart[index] = _cart[index].copyWith(quantity: quantity);
+      await FirebaseService.setCartItem(
+        uid,
+        CartItem(productId: productId, quantity: quantity),
+      );
     }
-    notifyListeners();
   }
 
-  void removeFromCart(String productId) {
-    _cart.removeWhere((item) => item.productId == productId);
-    notifyListeners();
+  Future<void> removeFromCart(String productId) async {
+    final uid = _customerId;
+    if (uid == null) return;
+    await FirebaseService.removeCartItem(uid, productId);
   }
+
+  // ─── Coupons ───────────────────────────────────────────────────────────────
 
   String? applyCoupon(String code) {
     final formatError = AppValidators.promo(code);
     if (formatError != null) return formatError;
-    final match = _coupons.where((coupon) => coupon.code.toLowerCase() == code.trim().toLowerCase());
+    final match = _coupons.where(
+      (c) => c.code.toLowerCase() == code.trim().toLowerCase(),
+    );
     if (match.isEmpty) return 'That promo code is not recognised.';
     final coupon = match.first;
     if (!coupon.active) return 'This coupon is turned off.';
-    if (DateTime.now().isAfter(coupon.validTill)) return 'This coupon has expired.';
-    if (cartSubtotal < coupon.minOrder) return 'Add more to the cart to use ${coupon.code}.';
+    if (DateTime.now().isAfter(coupon.validTill)) {
+      return 'This coupon has expired.';
+    }
+    if (cartSubtotal < coupon.minOrder) {
+      return 'Add more to the cart to use ${coupon.code}.';
+    }
     _appliedCoupon = coupon.code;
     notifyListeners();
     return null;
   }
+
+  // ─── Address ───────────────────────────────────────────────────────────────
 
   void selectAddress(String id) {
     _selectedAddressId = id;
     notifyListeners();
   }
 
-  void addAddress({required String label, required String name, required String lines, required String phone}) {
+  Future<void> addAddress({
+    required String label,
+    required String name,
+    required String lines,
+    required String phone,
+  }) async {
+    final uid = _customerId;
+    if (uid == null) return;
     final address = Address(
       id: 'addr${DateTime.now().millisecondsSinceEpoch}',
       label: label,
@@ -405,36 +674,43 @@ class StoreRepository extends ChangeNotifier {
       lines: lines,
       phone: phone,
     );
-    _addresses.add(address);
+    await FirebaseService.upsertAddress(uid, address);
     _selectedAddressId = address.id;
     notifyListeners();
   }
+
+  // ─── Payment ───────────────────────────────────────────────────────────────
 
   void selectPayment(String method) {
     _paymentMethod = method;
     notifyListeners();
   }
 
-  String? placeOrder() {
+  // ─── Place Order ───────────────────────────────────────────────────────────
+
+  Future<String?> placeOrder() async {
     if (_cart.isEmpty) return 'Your cart is empty.';
     final address = selectedAddress;
     if (address == null) return 'Choose a shipping address.';
+
     final lines = <OrderLine>[];
     for (final item in _cart) {
       final product = productById(item.productId);
       if (product == null) continue;
-      if (product.stock < item.quantity) return '${product.name} only has ${product.stock} left.';
-      lines.add(OrderLine(productId: product.id, name: product.name, image: product.image, price: product.price, quantity: item.quantity));
-    }
-    for (final line in lines) {
-      final index = _products.indexWhere((product) => product.id == line.productId);
-      if (index >= 0) {
-        _products[index] = _products[index].copyWith(stock: _products[index].stock - line.quantity);
+      if (product.stock < item.quantity) {
+        return '${product.name} only has ${product.stock} left.';
       }
+      lines.add(OrderLine(
+        productId: product.id,
+        name: product.name,
+        image: product.image,
+        price: product.price,
+        quantity: item.quantity,
+      ));
     }
-    final id = '#TX${DateTime.now().millisecondsSinceEpoch}'.substring(0, 13);
+
     final order = ShopOrder(
-      id: id,
+      id: '', // Firestore will auto-assign
       customerId: _customerId ?? 'guest',
       customerName: sessionName,
       placedAt: DateTime.now(),
@@ -447,16 +723,39 @@ class StoreRepository extends ChangeNotifier {
       address: '${address.name}\n${address.lines}',
       timeline: {OrderStatus.pending: DateTime.now()},
     );
-    _orders.insert(0, order);
-    _payments.insert(0, PaymentRecord(id: '#PAY${id.replaceAll('#TX', '')}', customerName: sessionName, date: DateTime.now(), amount: order.total, status: 'Success'));
-    _lastOrderId = id;
-    _cart.clear();
-    _appliedCoupon = null;
-    notifyListeners();
-    return null;
+
+    _setLoading(true);
+    try {
+      final orderId = await FirebaseService.placeOrder(order);
+      _lastOrderId = orderId;
+
+      // Save payment record
+      await FirebaseService.addPaymentRecord(PaymentRecord(
+        id: 'PAY$orderId',
+        customerName: sessionName,
+        date: DateTime.now(),
+        amount: order.total,
+        status: 'Success',
+      ));
+
+      // Clear cart
+      if (_customerId != null) {
+        await FirebaseService.clearCart(_customerId!);
+      }
+
+      _appliedCoupon = null;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return 'Could not place order. Please try again.';
+    } finally {
+      _setLoading(false);
+    }
   }
 
-  void saveProduct({
+  // ─── Admin: Products ───────────────────────────────────────────────────────
+
+  Future<void> saveProduct({
     String? id,
     required String name,
     required String category,
@@ -465,218 +764,151 @@ class StoreRepository extends ChangeNotifier {
     required int stock,
     required String description,
     required String image,
-  }) {
+  }) async {
     final compare = discount > 0 ? price + discount : null;
-    if (id == null) {
-      _products.insert(0, Product(id: 'p${DateTime.now().millisecondsSinceEpoch}', name: name, category: category, price: price, compareAtPrice: compare, stock: stock, image: image, description: description, isNew: true, subtitle: description));
-    } else {
-      final index = _products.indexWhere((product) => product.id == id);
-      if (index >= 0) {
-        _products[index] = _products[index].copyWith(name: name, category: category, price: price, compareAtPrice: compare, stock: stock, description: description, image: image);
-      }
-    }
-    notifyListeners();
-  }
-
-  void updateOrderStatus(String orderId, OrderStatus status) {
-    final index = _orders.indexWhere((order) => order.id == orderId);
-    if (index < 0) return;
-    final current = _orders[index];
-    final timeline = Map<OrderStatus, DateTime>.from(current.timeline);
-    timeline[status] = DateTime.now();
-    _orders[index] = current.copyWith(
-      status: status,
-      timeline: timeline,
-      paymentStatus: status == OrderStatus.cancelled ? 'Refunded' : current.paymentStatus,
+    final p = Product(
+      id: id ?? 'p${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      category: category,
+      price: price,
+      compareAtPrice: compare,
+      stock: stock,
+      image: image,
+      description: description,
+      isNew: id == null,
+      subtitle: description,
     );
-    notifyListeners();
+    _setLoading(true);
+    try {
+      if (id == null) {
+        await FirebaseService.addProduct(p);
+      } else {
+        await FirebaseService.updateProduct(id, p);
+      }
+    } finally {
+      _setLoading(false);
+    }
   }
 
-  void setReviewStatus(String reviewId, ReviewStatus status) {
-    final index = _reviews.indexWhere((review) => review.id == reviewId);
-    if (index < 0) return;
-    _reviews[index] = _reviews[index].copyWith(status: status);
-    notifyListeners();
+  Future<void> deleteProduct(String id) async {
+    await FirebaseService.deleteProduct(id);
   }
+
+  // ─── Admin: Orders ─────────────────────────────────────────────────────────
+
+  Future<void> updateOrderStatus(String orderId, OrderStatus status) async {
+    await FirebaseService.updateOrderStatus(orderId, status);
+    // Firestore stream will sync the updated list.
+  }
+
+  // ─── Admin: Reviews ────────────────────────────────────────────────────────
+
+  Future<void> setReviewStatus(String reviewId, ReviewStatus status) async {
+    await FirebaseService.updateReviewStatus(reviewId, status);
+  }
+
+  // ─── Admin: Coupons ────────────────────────────────────────────────────────
 
   void toggleCoupon(String code, bool active) {
     final index = _coupons.indexWhere((coupon) => coupon.code == code);
-    if (index < 0) return;
-    _coupons[index] = _coupons[index].copyWith(active: active);
-    notifyListeners();
+    if (index >= 0) {
+      _coupons[index] = _coupons[index].copyWith(active: active);
+      notifyListeners();
+    }
+    FirebaseService.updateCoupon(code, active: active);
   }
 
-  void addCoupon({required String code, required int percent, required double minOrder, required DateTime validTill}) {
-    _coupons.insert(0, Coupon(code: code.trim().toUpperCase(), percent: percent, minOrder: minOrder, validTill: validTill));
+  void addCoupon({
+    required String code,
+    required int percent,
+    required double minOrder,
+    required DateTime validTill,
+  }) {
+    final coupon = Coupon(
+      code: code.trim().toUpperCase(),
+      percent: percent,
+      minOrder: minOrder,
+      validTill: validTill,
+    );
+    _coupons.insert(0, coupon);
     notifyListeners();
+    FirebaseService.addCoupon(coupon);
+  }
+
+  Future<void> deleteCoupon(String code) async {
+    await FirebaseService.deleteCoupon(code);
   }
 
   void toggleBanner(String id, bool active) {
     final index = _banners.indexWhere((banner) => banner.id == id);
-    if (index < 0) return;
-    _banners[index] = _banners[index].copyWith(active: active);
+    if (index >= 0) {
+      _banners[index] = _banners[index].copyWith(active: active);
+      notifyListeners();
+      FirebaseService.upsertBanner(_banners[index]);
+    }
+  }
+
+  // ─── Admin: Settings ───────────────────────────────────────────────────────
+
+  Future<void> updateStoreSettings({
+    double? shippingFee,
+    double? taxRate,
+    String? currency,
+  }) async {
+    final data = <String, dynamic>{};
+    if (shippingFee != null) data['shippingFee'] = shippingFee;
+    if (taxRate != null) data['taxRate'] = taxRate;
+    if (currency != null) data['currency'] = currency;
+    if (data.isEmpty) return;
+    await FirebaseService.updateSettings(data);
+  }
+
+  // ─── UI helpers ────────────────────────────────────────────────────────────
+
+  void setTab(int index) {
+    _tabIndex = index;
     notifyListeners();
   }
 
-  StoreBanner? get activeBanner => _banners.where((banner) => banner.active).firstOrNull;
-
-  void sendNotification({required String audience, required String title, required String message, required DateTime sendAt}) {
-    _notifications.insert(0, StoreNotification(id: 'n${DateTime.now().millisecondsSinceEpoch}', audience: audience, title: title, message: message, sendAt: sendAt));
+  void _setLoading(bool value) {
+    _isLoading = value;
     notifyListeners();
   }
 
-  void updateStoreSettings({double? shippingFee, double? taxRate, String? currency}) {
-    if (shippingFee != null) _shippingFee = shippingFee;
-    if (taxRate != null) _taxRate = taxRate;
-    if (currency != null) _currency = currency;
+  // ─── Notifications (local only for now) ───────────────────────────────────
+
+  void sendNotification({
+    required String audience,
+    required String title,
+    required String message,
+    required DateTime sendAt,
+  }) {
+    _notifications.insert(
+      0,
+      StoreNotification(
+        id: 'n${DateTime.now().millisecondsSinceEpoch}',
+        audience: audience,
+        title: title,
+        message: message,
+        sendAt: sendAt,
+      ),
+    );
     notifyListeners();
   }
 
-  Map<String, dynamic> toUploadPayload() => {
-        'store': 'TEXTILES',
-        'currency': _currency,
-        'products': _products.map((product) => product.toJson()).toList(),
-        'orders': _orders.map((order) => order.toJson()).toList(),
-        'customers': _customers.map((customer) => customer.toJson()).toList(),
-        'reviews': _reviews.map((review) => review.toJson()).toList(),
-        'coupons': _coupons.map((coupon) => coupon.toJson()).toList(),
-        'payments': _payments.map((payment) => payment.toJson()).toList(),
-        'banners': _banners.map((banner) => banner.toJson()).toList(),
-      };
+  // ─── Cleanup ───────────────────────────────────────────────────────────────
 
-  void _seed() {
-    const description = 'Premium quality cotton shirt for men. Breathable fabric, perfect for casual and semi-formal occasions.';
-    _products.addAll([
-      const Product(id: 'p-monkey', name: 'Printed T-shirt', category: 'tshirts', price: 999, compareAtPrice: 1299, stock: 120, lowStockAt: 20, rating: 4.5, reviewCount: 128, image: AppImages.monkeyTee, description: description, subtitle: 'T Shirt is light and comfortabel', weeklySales: 40),
-      const Product(id: 'p-plain', name: 'Plain TS blue', category: 'tshirts', price: 599, stock: 80, image: AppImages.gridTee, description: 'Best Collection', subtitle: 'Best Collection', rating: 4.6),
-      const Product(id: 'p-sage', name: 'Essential Sage Tee', category: 'tshirts', price: 4999, stock: 36, rating: 4.8, reviewCount: 86, image: AppImages.poloMaroon, description: 'A deep maroon polo with the TEXTILES mark.', isNew: true, weeklySales: 64),
-      const Product(id: 'p-cloud', name: 'CloudSoft Hoodie', category: 'hoodies', price: 6999, stock: 85, lowStockAt: 16, rating: 4.9, reviewCount: 74, image: AppImages.flameJacket, description: 'Flame print jacket with a soft shell lining.', isNew: true, weeklySales: 71),
-      const Product(id: 'p-smoke', name: 'Printed T-shirts', category: 'tshirts', price: 2200, stock: 42, rating: 4.9, image: AppImages.smokeTee, description: 'Smoke print cotton tee.', weeklySales: 22),
-      const Product(id: 'p-stripe', name: 'Oxford White Shirt', category: 'shirts', price: 1000, stock: 60, rating: 4.9, image: AppImages.stripeShirt, description: 'Crisp stripe shirt for everyday wear.', weeklySales: 98),
-      const Product(id: 'p-tan', name: 'Shirts', category: 'shirts', price: 1999, stock: 22, rating: 4.9, image: AppImages.tanPlaid, description: 'Camel check flannel shirt.'),
-      const Product(id: 'p-red', name: 'Shirts', category: 'shirts', price: 1000, stock: 18, lowStockAt: 20, rating: 4.9, image: AppImages.redPlaid, description: 'Classic red plaid shirt.'),
-      const Product(id: 'p-jeans', name: 'Jeans', category: 'jeans', price: 1199, stock: 40, rating: 4.9, image: AppImages.blackJeans, description: 'Slim black denim with a clean wash.'),
-      const Product(id: 'p-formal', name: 'Tailored Navy Suit', category: 'pants', price: 2499, stock: 16, lowStockAt: 20, rating: 4.8, image: AppImages.formalTrousers, description: 'Formal trouser cut for evening wear.', weeklySales: 124),
-      const Product(id: 'p-gray', name: 'Pants', category: 'pants', price: 7999, stock: 70, image: AppImages.grayTrousers, description: 'Premium tailored trousers.'),
-      const Product(id: 'p-varsity', name: 'Printed Jackets', category: 'jackets', price: 2999, stock: 18, lowStockAt: 20, rating: 4.9, image: AppImages.varsity, description: 'Varsity jacket with a tiger crest.'),
-      const Product(id: 'p-scribble', name: 'Jackets', category: 'hoodies', price: 1199, stock: 85, lowStockAt: 16, rating: 4.9, image: AppImages.scribbleHoodie, description: 'All-over scribble zip hoodie.'),
-      const Product(id: 'p-vest', name: 'Textiles Vest', category: 'accessories', price: 2199, stock: 17, lowStockAt: 20, rating: 4.4, image: AppImages.vest, description: 'Fleece vest with a chest wordmark.'),
-      const Product(id: 'p-shorts', name: 'Short', category: 'shorts', price: 1499, stock: 27, rating: 4.5, image: AppImages.doodleShorts, description: 'Graphic print shorts.'),
-    ]);
-    _wishlist.addAll(['p-monkey', 'p-stripe', 'p-smoke', 'p-varsity', 'p-sage', 'p-tan']);
-    _cart.addAll(const [CartItem(productId: 'p-monkey', quantity: 1), CartItem(productId: 'p-plain', quantity: 1)]);
-    _customers.addAll([
-      Customer(id: 'tirth', name: 'Tirth Kotak', email: AppText.demoShopEmail, phone: '+91 98765 43210', joinedOn: DateTime(2026, 1, 12)),
-      Customer(id: 'yash', name: 'Yash Patel', email: 'yashpatel12@gmail.com', phone: '+91 12345 67890', joinedOn: DateTime(2026, 1, 12)),
-      Customer(id: 'john', name: 'John Doe', email: 'john@gmail.com', phone: '+911234567890', joinedOn: DateTime(2025, 11, 2)),
-      Customer(id: 'jane', name: 'Jane Smith', email: 'jane@gmail.com', phone: '+911345678901', joinedOn: DateTime(2025, 8, 18)),
-      Customer(id: 'robert', name: 'Robert Brown', email: 'robert@gmail.com', phone: '+911435678902', joinedOn: DateTime(2025, 6, 9)),
-      Customer(id: 'mark', name: 'Mark Bug', email: 'mark@gmail.com', phone: '+911543567893', joinedOn: DateTime(2025, 4, 21)),
-    ]);
-    _addresses.addAll(const [
-      Address(id: 'home', label: 'Home', name: 'Eleanor Pemberton', lines: '482 Mulberry Lane, West Village\nNew York, NY 10014\nUnited States', phone: '+1 (212) 555-0198', isDefault: true),
-      Address(id: 'office', label: 'Office', name: 'Eleanor Pemberton (Design Studio)', lines: '750 7th Ave, Floor 12\nNew York, NY 10019\nUnited States', phone: '+1 (212) 555-0144'),
-    ]);
-    _selectedAddressId = 'home';
-    _orders.addAll([
-      ShopOrder(
-        id: '#TX123456789',
-        customerId: 'john',
-        customerName: 'John Doe',
-        placedAt: DateTime(2026, 5, 12, 10, 30),
-        status: OrderStatus.pending,
-        paymentMethod: 'UPI',
-        paymentStatus: 'Paid',
-        shipping: 0,
-        tax: 0,
-        address: '123, MG Road, Bangelore,\nKarnataka - 560001',
-        lines: const [
-          OrderLine(productId: 'p-monkey', name: 'T-Shirt', image: AppImages.monkeyTee, price: 899, quantity: 1),
-          OrderLine(productId: 'p-cloud', name: 'Jacket', image: AppImages.flameJacket, price: 1299, quantity: 1),
-        ],
-        timeline: {OrderStatus.pending: DateTime(2026, 5, 12, 10, 30)},
-      ),
-      ShopOrder(
-        id: '#TX123456788',
-        customerId: 'jane',
-        customerName: 'Jane Smith',
-        placedAt: DateTime(2026, 5, 11, 10, 49),
-        status: OrderStatus.shipped,
-        paymentMethod: 'Card',
-        paymentStatus: 'Paid',
-        shipping: 0,
-        tax: 0,
-        address: '12 Residency Road, Bengaluru',
-        lines: const [OrderLine(productId: 'p-stripe', name: 'Shirts', image: AppImages.stripeShirt, price: 2100, quantity: 1)],
-        timeline: {
-          OrderStatus.pending: DateTime(2026, 5, 12, 10, 30),
-          OrderStatus.confirmed: DateTime(2026, 5, 13, 10, 49),
-          OrderStatus.packed: DateTime(2026, 5, 14, 11, 30),
-          OrderStatus.shipped: DateTime(2026, 5, 15, 0, 49),
-        },
-      ),
-      ShopOrder(
-        id: '#TX123456707',
-        customerId: 'robert',
-        customerName: 'Robert Brown',
-        placedAt: DateTime(2026, 5, 11),
-        status: OrderStatus.delivered,
-        paymentMethod: 'UPI',
-        paymentStatus: 'Paid',
-        shipping: 0,
-        tax: 0,
-        address: 'MG Road, Ahmedabad',
-        lines: const [OrderLine(productId: 'p-monkey', name: 'T-Shirt', image: AppImages.monkeyTee, price: 899, quantity: 1)],
-        timeline: {
-          OrderStatus.pending: DateTime(2026, 5, 8, 10, 30),
-          OrderStatus.delivered: DateTime(2026, 5, 11, 16, 0),
-        },
-      ),
-      ShopOrder(
-        id: '#TX123456786',
-        customerId: 'mark',
-        customerName: 'Mark Bug',
-        placedAt: DateTime(2026, 5, 10),
-        status: OrderStatus.cancelled,
-        paymentMethod: 'Card',
-        paymentStatus: 'Refunded',
-        shipping: 0,
-        tax: 0,
-        address: 'CG Road, Ahmedabad',
-        lines: const [OrderLine(productId: 'p-stripe', name: 'Shirt', image: AppImages.stripeShirt, price: 1899, quantity: 1)],
-        timeline: {OrderStatus.pending: DateTime(2026, 5, 10, 9, 0), OrderStatus.cancelled: DateTime(2026, 5, 10, 18, 0)},
-      ),
-      ShopOrder(
-        id: '#123',
-        customerId: 'tirth',
-        customerName: 'Tirth Kotak',
-        placedAt: DateTime(2026, 5, 12),
-        status: OrderStatus.pending,
-        paymentMethod: 'UPI',
-        paymentStatus: 'Paid',
-        shipping: 0,
-        tax: 0,
-        address: 'Ahmedabad',
-        lines: const [OrderLine(productId: 'p-monkey', name: 'T-Shirts', image: AppImages.monkeyTee, price: 899, quantity: 1)],
-        timeline: {OrderStatus.pending: DateTime(2026, 5, 12)},
-      ),
-    ]);
-    _payments.addAll([
-      PaymentRecord(id: '#PAY123456', customerName: 'John Doe', date: DateTime(2026, 5, 12), amount: 1299, status: 'Success'),
-      PaymentRecord(id: '#TX123456788', customerName: 'Jane Smith', date: DateTime(2026, 5, 11), amount: 2100, status: 'Success'),
-      PaymentRecord(id: '#TX123456707', customerName: 'Robert Brown', date: DateTime(2026, 5, 11), amount: 899, status: 'Refunded'),
-      PaymentRecord(id: '#TX123456786', customerName: 'Mark Bug', date: DateTime(2026, 5, 10), amount: 1499, status: 'Success'),
-    ]);
-    _reviews.addAll([
-      ProductReview(id: 'r1', productName: 'T-Shirts', customerName: 'John Doe', date: DateTime(2026, 5, 12), stars: 5, comment: 'Great quality & beast fit.', status: ReviewStatus.approved),
-      ProductReview(id: 'r2', productName: 'Denim Jacket', customerName: 'Jane Smith', date: DateTime(2026, 5, 11), stars: 4, comment: 'Very comfortable.', status: ReviewStatus.pending),
-      ProductReview(id: 'r3', productName: 'Hoddie', customerName: 'Robert Brown', date: DateTime(2026, 5, 11), stars: 4, comment: 'Good but colar is slightly different.', status: ReviewStatus.rejected),
-    ]);
-    _coupons.addAll([
-      Coupon(code: 'Welcome10', percent: 10, minOrder: 999, validTill: DateTime(2027, 12, 31)),
-      Coupon(code: 'Summer20', percent: 20, minOrder: 1999, validTill: DateTime(2027, 12, 31)),
-      Coupon(code: 'FREESHIP', percent: 10, minOrder: 2999, validTill: DateTime(2027, 12, 31), freeShipping: true),
-    ]);
-    _banners.add(const StoreBanner(id: 'hero', eyebrow: 'ARTISAN WOVEN', title: 'Mastering the\nCraft of Thread', action: 'Shop Collection', image: AppImages.lifestyle));
+  @override
+  void dispose() {
+    _productsSub?.cancel();
+    _ordersSub?.cancel();
+    _customersSub?.cancel();
+    _reviewsSub?.cancel();
+    _couponsSub?.cancel();
+    _bannersSub?.cancel();
+    _paymentsSub?.cancel();
+    _settingsSub?.cancel();
+    _cancelUserSubs();
+    super.dispose();
   }
 }

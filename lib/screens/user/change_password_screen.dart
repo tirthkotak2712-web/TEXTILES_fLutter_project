@@ -21,6 +21,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _hideCurrent = true;
   bool _hidePassword = true;
   bool _hideConfirm = true;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -30,13 +31,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final error = context.read<StoreRepository>().changePassword(
+    setState(() => _busy = true);
+    final error = await context.read<StoreRepository>().changePassword(
           current: _current.text,
           next: _password.text,
           confirm: _confirm.text,
         );
+    if (!mounted) return;
+    setState(() => _busy = false);
     if (error != null) {
       showAppMessage(context, error);
       return;
@@ -54,7 +58,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: IconButton(onPressed: () => goBack(context), icon: const Icon(Icons.arrow_back)),
+              child: IconButton(
+                onPressed: () => goBack(context),
+                icon: const Icon(Icons.arrow_back),
+              ),
             ),
             const Text(
               'Change Password',
@@ -68,7 +75,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Current Password', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const Text(
+                    'Current Password',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _current,
@@ -77,13 +87,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     decoration: AppStyles.field(
                       hint: 'Enter current password',
                       suffix: IconButton(
-                        onPressed: () => setState(() => _hideCurrent = !_hideCurrent),
-                        icon: Icon(_hideCurrent ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () =>
+                            setState(() => _hideCurrent = !_hideCurrent),
+                        icon: Icon(
+                          _hideCurrent
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('New Password', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const Text(
+                    'New Password',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _password,
@@ -92,23 +110,37 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     decoration: AppStyles.field(
                       hint: 'Enter new password',
                       suffix: IconButton(
-                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                        icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () =>
+                            setState(() => _hidePassword = !_hidePassword),
+                        icon: Icon(
+                          _hidePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Confirm Password', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const Text(
+                    'Confirm Password',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _confirm,
                     obscureText: _hideConfirm,
-                    validator: (value) => AppValidators.confirmPassword(value, _password.text),
+                    validator: (value) =>
+                        AppValidators.confirmPassword(value, _password.text),
                     decoration: AppStyles.field(
                       hint: 'Confirm new password',
                       suffix: IconButton(
-                        onPressed: () => setState(() => _hideConfirm = !_hideConfirm),
-                        icon: Icon(_hideConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () =>
+                            setState(() => _hideConfirm = !_hideConfirm),
+                        icon: Icon(
+                          _hideConfirm
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                   ),
@@ -116,7 +148,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            PrimaryButton(label: 'Update Password', onPressed: _submit),
+            _busy
+                ? const Center(child: CircularProgressIndicator())
+                : PrimaryButton(
+                    label: 'Update Password',
+                    onPressed: _submit,
+                  ),
           ],
         ),
       ),

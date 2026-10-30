@@ -123,8 +123,9 @@ Future<void> confirmLogout(BuildContext context) {
               PrimaryButton(
                 label: 'Yes, Logout',
                 color: AppColors.danger,
-                onPressed: () {
-                  dialogContext.read<StoreRepository>().logout();
+                onPressed: () async {
+                  await dialogContext.read<StoreRepository>().logout();
+                  if (!dialogContext.mounted) return;
                   Navigator.of(dialogContext).pushAndRemoveUntil(
                     MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
                     (_) => false,

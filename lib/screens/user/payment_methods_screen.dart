@@ -117,8 +117,9 @@ class PaymentMethodsScreen extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    onPressed: () {
-                      final error = store.placeOrder();
+                    onPressed: () async {
+                      final error = await store.placeOrder();
+                      if (!context.mounted) return;
                       if (error != null) {
                         showAppMessage(context, error);
                         return;

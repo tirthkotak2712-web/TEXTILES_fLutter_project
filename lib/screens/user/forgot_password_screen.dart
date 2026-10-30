@@ -16,31 +16,30 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
-  final _password = TextEditingController();
-  final _confirm = TextEditingController();
-  bool _hidePassword = true;
-  bool _hideConfirm = true;
+  bool _busy = false;
 
   @override
   void dispose() {
     _email.dispose();
-    _password.dispose();
-    _confirm.dispose();
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final error = context.read<StoreRepository>().resetPassword(
-          email: _email.text,
-          next: _password.text,
-          confirm: _confirm.text,
-        );
+    setState(() => _busy = true);
+    final error = await context
+        .read<StoreRepository>()
+        .resetPassword(email: _email.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
     if (error != null) {
       showAppMessage(context, error);
       return;
     }
-    showAppMessage(context, 'Password updated. You can log in now.');
+    showAppMessage(
+      context,
+      'Password reset email sent! Check your inbox.',
+    );
     Navigator.pop(context);
   }
 
@@ -65,7 +64,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Enter the email on your account, then choose a new password.',
+              'Enter the email on your account and we\'ll send you a reset link.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted),
             ),
@@ -76,7 +75,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Email', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const Text(
+                    'Email',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _email,
@@ -84,41 +86,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     validator: AppValidators.email,
                     decoration: AppStyles.field(hint: 'Enter your email'),
                   ),
-                  const SizedBox(height: 16),
-                  const Text('New Password', style: TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: _hidePassword,
-                    validator: AppValidators.password,
-                    decoration: AppStyles.field(
-                      hint: 'Enter new password',
-                      suffix: IconButton(
-                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                        icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Confirm Password', style: TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _confirm,
-                    obscureText: _hideConfirm,
-                    validator: (value) => AppValidators.confirmPassword(value, _password.text),
-                    decoration: AppStyles.field(
-                      hint: 'Confirm new password',
-                      suffix: IconButton(
-                        onPressed: () => setState(() => _hideConfirm = !_hideConfirm),
-                        icon: Icon(_hideConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
             const SizedBox(height: 22),
-            PrimaryButton(label: 'Update Password', onPressed: _submit),
+            _busy
+                ? const Center(child: CircularProgressIndicator())
+                : PrimaryButton(
+                    label: 'Send Reset Link',
+                    onPressed: _submit,
+                  ),
           ],
         ),
       ),

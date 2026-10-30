@@ -19,9 +19,45 @@ class StoreCategory {
   final bool onHome;
   final bool onGrid;
 
+  /// Factory used when reading from Firestore (no IconData stored in Firestore;
+  /// we resolve the icon locally via [_iconForCategory]).
+  factory StoreCategory.fromFirestore({
+    required String id,
+    required String name,
+    required String blurb,
+    required bool onHome,
+    required bool onGrid,
+  }) {
+    return StoreCategory(
+      id: id,
+      name: name,
+      icon: _iconForCategory(id),
+      blurb: blurb,
+      onHome: onHome,
+      onGrid: onGrid,
+    );
+  }
+
+  /// Maps category IDs to Material icons.
+  static IconData _iconForCategory(String id) => switch (id) {
+        'tshirts' => Icons.checkroom_outlined,
+        'shirts' => Icons.dry_cleaning_outlined,
+        'jeans' => Icons.straighten,
+        'pants' => Icons.straighten,
+        'shorts' => Icons.short_text,
+        'winter' => Icons.ac_unit_outlined,
+        'hoodies' => Icons.checkroom,
+        'jackets' => Icons.checkroom,
+        'blazers' => Icons.business_center_outlined,
+        'accessories' => Icons.shopping_bag_outlined,
+        _ => Icons.category_outlined,
+      };
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'blurb': blurb,
+        'onHome': onHome,
+        'onGrid': onGrid,
       };
 }

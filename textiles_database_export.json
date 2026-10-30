@@ -1,0 +1,330 @@
+{
+  "settings": {
+    "store": {
+      "shippingFee": 199.0,
+      "taxRate": 0.05,
+      "currency": "INR (₹)",
+      "headlineRevenue": 245890.0,
+      "headlineOrders": 1248,
+      "headlineCustomers": 2356,
+      "headlineProducts": 356,
+      "headlinePending": 84,
+      "seeded": true
+    }
+  },
+  "categories": {
+    "tshirts": {
+      "id": "tshirts",
+      "name": "T-Shirts",
+      "blurb": "Casual everyday tees",
+      "onHome": true,
+      "onGrid": true,
+      "order": 1
+    },
+    "shirts": {
+      "id": "shirts",
+      "name": "Shirts",
+      "blurb": "Smart formal & casual shirts",
+      "onHome": true,
+      "onGrid": true,
+      "order": 2
+    },
+    "jeans": {
+      "id": "jeans",
+      "name": "Jeans",
+      "blurb": "Denim for every occasion",
+      "onHome": true,
+      "onGrid": false,
+      "order": 3
+    },
+    "pants": {
+      "id": "pants",
+      "name": "Pants",
+      "blurb": "Trousers & chinos",
+      "onHome": false,
+      "onGrid": true,
+      "order": 4
+    },
+    "shorts": {
+      "id": "shorts",
+      "name": "Shorts",
+      "blurb": "Cool summer shorts",
+      "onHome": false,
+      "onGrid": true,
+      "order": 5
+    },
+    "winter": {
+      "id": "winter",
+      "name": "Winter",
+      "blurb": "Stay warm in style",
+      "onHome": false,
+      "onGrid": true,
+      "order": 6
+    },
+    "hoodies": {
+      "id": "hoodies",
+      "name": "Hoodies",
+      "blurb": "Cosy hooded sweatshirts",
+      "onHome": false,
+      "onGrid": false,
+      "order": 7
+    },
+    "jackets": {
+      "id": "jackets",
+      "name": "Jackets",
+      "blurb": "Stylish outerwear",
+      "onHome": false,
+      "onGrid": false,
+      "order": 8
+    },
+    "blazers": {
+      "id": "blazers",
+      "name": "Blazer",
+      "blurb": "Sharp blazers",
+      "onHome": false,
+      "onGrid": false,
+      "order": 9
+    },
+    "accessories": {
+      "id": "accessories",
+      "name": "Accessories",
+      "blurb": "Complete your look",
+      "onHome": false,
+      "onGrid": false,
+      "order": 10
+    }
+  },
+  "products": {
+    "p-monkey": {
+      "name": "Monkey Graphic Tee",
+      "category": "tshirts",
+      "price": 899.0,
+      "compareAtPrice": 1299.0,
+      "stock": 45,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Bold graphic tee with monkey print. Premium 100% cotton fabric.",
+      "image": "assets/images/monkey_tee.jpg",
+      "isNew": true,
+      "weeklySales": 23,
+      "subtitle": "Bold graphic print"
+    },
+    "p-scribble": {
+      "name": "Scribble Art Hoodie",
+      "category": "hoodies",
+      "price": 1599.0,
+      "compareAtPrice": 2199.0,
+      "stock": 28,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Warm scribble-art hoodie with fleece lining.",
+      "image": "assets/images/scribble_hoodie.jpg",
+      "isNew": false,
+      "weeklySales": 15,
+      "subtitle": "Fleece lined"
+    },
+    "p-gray-trousers": {
+      "name": "Gray Slim Trousers",
+      "category": "pants",
+      "price": 1299.0,
+      "compareAtPrice": null,
+      "stock": 18,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Classic slim-fit gray trousers for formal occasions.",
+      "image": "assets/images/gray_trousers.png",
+      "isNew": false,
+      "weeklySales": 8,
+      "subtitle": "Slim fit"
+    },
+    "p-flame": {
+      "name": "Flame Denim Jacket",
+      "category": "jackets",
+      "price": 2499.0,
+      "compareAtPrice": 3499.0,
+      "stock": 12,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Statement denim jacket with flame embroidery.",
+      "image": "assets/images/flame_jacket.png",
+      "isNew": true,
+      "weeklySales": 19,
+      "subtitle": "Flame embroidery"
+    },
+    "p-polo-maroon": {
+      "name": "Maroon Polo Shirt",
+      "category": "shirts",
+      "price": 799.0,
+      "compareAtPrice": null,
+      "stock": 65,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Classic maroon polo shirt with ribbed collar.",
+      "image": "assets/images/polo_maroon.png",
+      "isNew": false,
+      "weeklySales": 30,
+      "subtitle": "Ribbed collar"
+    },
+    "p-abstract": {
+      "name": "Abstract Art Tee",
+      "category": "tshirts",
+      "price": 999.0,
+      "compareAtPrice": 1399.0,
+      "stock": 32,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Eye-catching abstract art printed tee.",
+      "image": "assets/images/abstract_tee.png",
+      "isNew": false,
+      "weeklySales": 12,
+      "subtitle": "Abstract print"
+    },
+    "p-varsity": {
+      "name": "Varsity Jacket",
+      "category": "jackets",
+      "price": 3499.0,
+      "compareAtPrice": 4999.0,
+      "stock": 8,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Authentic varsity jacket with chenille patches.",
+      "image": "assets/images/varsity.jpg",
+      "isNew": true,
+      "weeklySales": 7,
+      "subtitle": "Chenille patches"
+    },
+    "p-black-jeans": {
+      "name": "Black Slim Jeans",
+      "category": "jeans",
+      "price": 1599.0,
+      "compareAtPrice": 1999.0,
+      "stock": 33,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Sharp black slim-fit denim jeans.",
+      "image": "assets/images/black_jeans.jpg",
+      "isNew": false,
+      "weeklySales": 28,
+      "subtitle": "Slim fit denim"
+    },
+    "p-stripe": {
+      "name": "Classic Stripe Shirt",
+      "category": "shirts",
+      "price": 1299.0,
+      "compareAtPrice": null,
+      "stock": 38,
+      "lowStockAt": 20,
+      "rating": 4.5,
+      "reviewCount": 12,
+      "description": "Timeless classic stripe dress shirt.",
+      "image": "assets/images/stripe_shirt.jpg",
+      "isNew": false,
+      "weeklySales": 16,
+      "subtitle": "Dress shirt"
+    }
+  },
+  "coupons": {
+    "Welcome10": {
+      "code": "Welcome10",
+      "percent": 10,
+      "minOrder": 999.0,
+      "validTill": "2027-12-31T00:00:00.000",
+      "active": true,
+      "freeShipping": false
+    },
+    "Summer20": {
+      "code": "Summer20",
+      "percent": 20,
+      "minOrder": 1999.0,
+      "validTill": "2027-12-31T00:00:00.000",
+      "active": true,
+      "freeShipping": false
+    },
+    "FREESHIP": {
+      "code": "FREESHIP",
+      "percent": 10,
+      "minOrder": 2999.0,
+      "validTill": "2027-12-31T00:00:00.000",
+      "active": true,
+      "freeShipping": true
+    }
+  },
+  "banners": {
+    "hero": {
+      "id": "hero",
+      "eyebrow": "ARTISAN WOVEN",
+      "title": "Mastering the\nCraft of Thread",
+      "action": "Shop Collection",
+      "image": "assets/images/lifestyle.jpg",
+      "active": true
+    }
+  },
+  "customers": {
+    "john": {
+      "id": "john",
+      "name": "John Doe",
+      "email": "tirth.kotak@gmail.com",
+      "phone": "9876543210",
+      "joinedOn": "2026-01-15T00:00:00.000"
+    },
+    "jane": {
+      "id": "jane",
+      "name": "Jane Smith",
+      "email": "jane@example.com",
+      "phone": "9876543211",
+      "joinedOn": "2026-02-20T00:00:00.000"
+    }
+  },
+  "orders": {
+    "TX123456789": {
+      "customerId": "john",
+      "customerName": "John Doe",
+      "placedAt": "2026-05-12T10:30:00.000",
+      "status": "pending",
+      "shipping": 0.0,
+      "tax": 0.0,
+      "paymentMethod": "UPI",
+      "paymentStatus": "Paid",
+      "address": "123, MG Road, Bangalore,\nKarnataka - 560001",
+      "total": 2198.0,
+      "lines": [
+        {
+          "productId": "p-monkey",
+          "name": "T-Shirt",
+          "image": "assets/images/monkey_tee.jpg",
+          "price": 899.0,
+          "quantity": 1
+        },
+        {
+          "productId": "p-flame",
+          "name": "Jacket",
+          "image": "assets/images/flame_jacket.png",
+          "price": 1299.0,
+          "quantity": 1
+        }
+      ],
+      "timeline": {
+        "pending": "2026-05-12T10:30:00.000"
+      }
+    }
+  },
+  "reviews": {
+    "r1": {
+      "id": "r1",
+      "productName": "Monkey Graphic Tee",
+      "customerName": "John Doe",
+      "date": "2026-05-12T00:00:00.000",
+      "stars": 5,
+      "comment": "Great quality & perfect fit.",
+      "status": "approved"
+    }
+  }
+}
