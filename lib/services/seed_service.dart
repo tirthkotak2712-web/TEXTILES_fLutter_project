@@ -1,4 +1,4 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:textiles/models/coupon.dart';
 import 'package:textiles/models/customer.dart';
 import 'package:textiles/models/order.dart';
@@ -15,7 +15,7 @@ import 'package:textiles/resources/app_text.dart';
 class SeedService {
   static final _db = FirebaseFirestore.instance;
 
-  /// Call this at startup. Idempotent â€” safe to call every time the app opens.
+  /// Call this at startup. Idempotent — safe to call every time the app opens.
   static Future<void> seedIfNeeded() async {
     final settingsRef = _db.collection('settings').doc('store');
     final settingsSnap = await settingsRef.get();
@@ -40,13 +40,13 @@ class SeedService {
     await settingsRef.set({'seeded': true}, SetOptions(merge: true));
   }
 
-  // â”€â”€â”€ Settings â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Settings ─────────────────────────────────────────────────────────────
 
   static Future<void> _seedSettings(DocumentReference ref) async {
     await ref.set({
       'shippingFee': 199.0,
       'taxRate': 0.05,
-      'currency': 'INR (â‚¹)',
+      'currency': 'INR (₹)',
       'headlineRevenue': 245890.0,
       'headlineOrders': 1248,
       'headlineCustomers': 2356,
@@ -55,7 +55,7 @@ class SeedService {
     }, SetOptions(merge: true));
   }
 
-  // â”€â”€â”€ Categories â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Categories ───────────────────────────────────────────────────────────
 
   static Future<void> _seedCategories() async {
     final batch = _db.batch();
@@ -77,7 +77,7 @@ class SeedService {
     await batch.commit();
   }
 
-  // â”€â”€â”€ Products â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Products ─────────────────────────────────────────────────────────────
 
   static Future<void> _seedProducts() async {
     final products = [
@@ -134,7 +134,7 @@ class SeedService {
     await batch.commit();
   }
 
-  // â”€â”€â”€ Coupons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Coupons ──────────────────────────────────────────────────────────────
 
   static Future<void> _seedCoupons() async {
     final coupons = [
@@ -149,7 +149,7 @@ class SeedService {
     await batch.commit();
   }
 
-  // â”€â”€â”€ Banners â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Banners ──────────────────────────────────────────────────────────────
 
   static Future<void> _seedBanners() async {
     await _db.collection('banners').doc('hero').set({
@@ -162,55 +162,83 @@ class SeedService {
     });
   }
 
-  // â”€â”€â”€ Customers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Customers ────────────────────────────────────────────────────────────
 
   static Future<void> _seedCustomers() async {
     final customers = [
-      Customer(id: 'john', name: 'John Doe', email: AppText.demoShopEmail, phone: '9876543210', joinedOn: DateTime(2026, 1, 15)),
-      Customer(id: 'jane', name: 'Jane Smith', email: 'jane@example.com', phone: '9876543211', joinedOn: DateTime(2026, 2, 20)),
-      Customer(id: 'robert', name: 'Robert Brown', email: 'robert@example.com', phone: '9876543212', joinedOn: DateTime(2026, 3, 5)),
-      Customer(id: 'mark', name: 'Mark Bug', email: 'mark@example.com', phone: '9876543213', joinedOn: DateTime(2026, 4, 10)),
+      Customer(
+        id: 'tirth',
+        name: 'Tirth Kotak',
+        email: AppText.demoShopEmail,
+        phone: '+91 9876543210',
+        joinedOn: DateTime(2026, 1, 15),
+      ),
+      Customer(
+        id: 'jane',
+        name: 'Jane Smith',
+        email: 'jane@example.com',
+        phone: '9876543211',
+        joinedOn: DateTime(2026, 2, 20),
+      ),
+      Customer(
+        id: 'robert',
+        name: 'Robert Brown',
+        email: 'robert@example.com',
+        phone: '9876543212',
+        joinedOn: DateTime(2026, 3, 5),
+      ),
     ];
     final batch = _db.batch();
     for (final c in customers) {
       batch.set(_db.collection('customers').doc(c.id), c.toJson());
     }
+
+    // Default address for Tirth Kotak
+    batch.set(_db.collection('users').doc('tirth').collection('addresses').doc('addr-home'), {
+      'id': 'addr-home',
+      'label': 'Home',
+      'name': 'Tirth Kotak',
+      'lines': '123, MG Road, Ahmedabad,\nGujarat - 380001',
+      'phone': '+91 9876543210',
+      'isDefault': true,
+    });
+
     await batch.commit();
   }
 
-  // â”€â”€â”€ Orders â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Orders ───────────────────────────────────────────────────────────────
 
   static Future<void> _seedOrders() async {
     final orders = [
       ShopOrder(
         id: 'TX123456789',
-        customerId: 'john',
-        customerName: 'John Doe',
+        customerId: 'tirth',
+        customerName: 'Tirth Kotak',
         placedAt: DateTime(2026, 5, 12, 10, 30),
         status: OrderStatus.pending,
         paymentMethod: 'UPI',
         paymentStatus: 'Paid',
         shipping: 0,
         tax: 0,
-        address: '123, MG Road, Bangalore,\nKarnataka - 560001',
+        address: '123, MG Road, Ahmedabad,\nGujarat - 380001',
         lines: const [
-          OrderLine(productId: 'p-monkey', name: 'T-Shirt', image: AppImages.monkeyTee, price: 899, quantity: 1),
-          OrderLine(productId: 'p-flame', name: 'Jacket', image: AppImages.flameJacket, price: 1299, quantity: 1),
+          OrderLine(productId: 'p-monkey', name: 'Monkey Graphic Tee', image: AppImages.monkeyTee, price: 899, quantity: 1),
+          OrderLine(productId: 'p-flame', name: 'Flame Denim Jacket', image: AppImages.flameJacket, price: 1299, quantity: 1),
         ],
         timeline: {OrderStatus.pending: DateTime(2026, 5, 12, 10, 30)},
       ),
       ShopOrder(
         id: 'TX123456788',
-        customerId: 'jane',
-        customerName: 'Jane Smith',
+        customerId: 'tirth',
+        customerName: 'Tirth Kotak',
         placedAt: DateTime(2026, 5, 11, 10, 49),
         status: OrderStatus.shipped,
         paymentMethod: 'Card',
         paymentStatus: 'Paid',
         shipping: 0,
         tax: 0,
-        address: '12 Residency Road, Bengaluru',
-        lines: const [OrderLine(productId: 'p-stripe', name: 'Shirts', image: AppImages.stripeShirt, price: 2100, quantity: 1)],
+        address: '123, MG Road, Ahmedabad,\nGujarat - 380001',
+        lines: const [OrderLine(productId: 'p-stripe', name: 'Classic Stripe Shirt', image: AppImages.stripeShirt, price: 1299, quantity: 1)],
         timeline: {
           OrderStatus.pending: DateTime(2026, 5, 12, 10, 30),
           OrderStatus.confirmed: DateTime(2026, 5, 13, 10, 49),
@@ -220,16 +248,16 @@ class SeedService {
       ),
       ShopOrder(
         id: 'TX123456707',
-        customerId: 'robert',
-        customerName: 'Robert Brown',
-        placedAt: DateTime(2026, 5, 11),
+        customerId: 'tirth',
+        customerName: 'Tirth Kotak',
+        placedAt: DateTime(2026, 5, 8),
         status: OrderStatus.delivered,
         paymentMethod: 'UPI',
         paymentStatus: 'Paid',
         shipping: 0,
         tax: 0,
-        address: 'MG Road, Ahmedabad',
-        lines: const [OrderLine(productId: 'p-monkey', name: 'T-Shirt', image: AppImages.monkeyTee, price: 899, quantity: 1)],
+        address: '123, MG Road, Ahmedabad,\nGujarat - 380001',
+        lines: const [OrderLine(productId: 'p-polo-maroon', name: 'Maroon Polo Shirt', image: AppImages.poloMaroon, price: 799, quantity: 1)],
         timeline: {
           OrderStatus.pending: DateTime(2026, 5, 8, 10, 30),
           OrderStatus.delivered: DateTime(2026, 5, 11, 16, 0),
@@ -261,11 +289,11 @@ class SeedService {
     await batch.commit();
   }
 
-  // â”€â”€â”€ Reviews â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Reviews ──────────────────────────────────────────────────────────────
 
   static Future<void> _seedReviews() async {
     final reviews = [
-      ProductReview(id: 'r1', productName: 'Monkey Graphic Tee', customerName: 'John Doe', date: DateTime(2026, 5, 12), stars: 5, comment: 'Great quality & perfect fit.', status: ReviewStatus.approved),
+      ProductReview(id: 'r1', productName: 'Monkey Graphic Tee', customerName: 'Tirth Kotak', date: DateTime(2026, 5, 12), stars: 5, comment: 'Great quality & perfect fit.', status: ReviewStatus.approved),
       ProductReview(id: 'r2', productName: 'Flame Denim Jacket', customerName: 'Jane Smith', date: DateTime(2026, 5, 11), stars: 4, comment: 'Very comfortable.', status: ReviewStatus.pending),
       ProductReview(id: 'r3', productName: 'Navy Blue Hoodie', customerName: 'Robert Brown', date: DateTime(2026, 5, 11), stars: 4, comment: 'Good but collar is slightly different.', status: ReviewStatus.rejected),
     ];
@@ -276,13 +304,13 @@ class SeedService {
     await batch.commit();
   }
 
-  // â”€â”€â”€ Payments â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Payments ─────────────────────────────────────────────────────────────
 
   static Future<void> _seedPayments() async {
     final payments = [
-      PaymentRecord(id: 'PAY123456', customerName: 'John Doe', date: DateTime(2026, 5, 12), amount: 1299, status: 'Success'),
-      PaymentRecord(id: 'TX123456788', customerName: 'Jane Smith', date: DateTime(2026, 5, 11), amount: 2100, status: 'Success'),
-      PaymentRecord(id: 'TX123456707', customerName: 'Robert Brown', date: DateTime(2026, 5, 11), amount: 899, status: 'Refunded'),
+      PaymentRecord(id: 'PAY123456', customerName: 'Tirth Kotak', date: DateTime(2026, 5, 12), amount: 2198, status: 'Success'),
+      PaymentRecord(id: 'TX123456788', customerName: 'Tirth Kotak', date: DateTime(2026, 5, 11), amount: 1299, status: 'Success'),
+      PaymentRecord(id: 'TX123456707', customerName: 'Tirth Kotak', date: DateTime(2026, 5, 8), amount: 799, status: 'Success'),
     ];
     final batch = _db.batch();
     for (final p in payments) {

@@ -1,4 +1,4 @@
-abstract final class AppText {
+﻿abstract final class AppText {
   static const brand = 'TEXTILES';
   static const brandTitle = 'Textiles';
   static const tagline = 'Style that defines you.';
@@ -8,7 +8,7 @@ abstract final class AppText {
   static const createAccount = 'Create Account';
   static const signupSubtitle = 'Sign up to get started';
 
-  static const demoShopEmail = 'tirth.kotak@gmail.com';
+  static const demoShopEmail = 'tirthkotak2712@gmail.com';
   static const demoShopPassword = 'textiles';
   static const demoAdminEmail = 'admin@textiles.com';
   static const demoAdminPassword = 'admin123';
