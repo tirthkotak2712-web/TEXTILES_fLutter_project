@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "123456789012",
-    "project_id": "textiles-app",
-    "storage_bucket": "textiles-app.appspot.com"
+    "project_number": "2817293457",
+    "project_id": "textiles-30534",
+    "storage_bucket": "textiles-30534.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:123456789012:android:abcdef0123456789",
+        "mobilesdk_app_id": "1:2817293457:android:e8aa316f458984d3731330",
         "android_client_info": {
           "package_name": "com.textiles.textiles"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyPlaceholderKeyForTextilesApp12345"
+          "current_key": "AIzaSyBXrPBNEy9FffTSUzgo4mkHxtdkpr0PdYs"
         }
       ],
       "services": {
