@@ -57,26 +57,57 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
               itemCount: products.length,
               itemBuilder: (context, index) {
                 final product = products[index];
-                return InkWell(
-                  onTap: () => openAdminPage(context, AdminProductFormScreen(product: product)),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: Row(
-                      children: [
-                        SizedBox(width: 110, height: 110, child: CatalogImage(image: product.image)),
-                        const SizedBox(width: 12),
-                        Expanded(
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    children: [
+                      InkWell(
+                        onTap: () => openAdminPage(context, AdminProductFormScreen(product: product)),
+                        child: SizedBox(width: 90, height: 90, child: CatalogImage(image: product.image)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => openAdminPage(context, AdminProductFormScreen(product: product)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(product.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                              Text(Format.inr(product.price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                              Text(product.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                              Text(Format.inr(product.price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                               Text('Stock: ${product.stock}', style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
                             ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined, color: AppColors.green),
+                        onPressed: () => openAdminPage(context, AdminProductFormScreen(product: product)),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                        onPressed: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogCtx) => AlertDialog(
+                              title: const Text('Delete Product?'),
+                              content: Text('Delete "${product.name}"?'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(dialogCtx, false), child: const Text('Cancel')),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+                                  onPressed: () => Navigator.pop(dialogCtx, true),
+                                  child: const Text('Delete'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true && context.mounted) {
+                            await context.read<StoreRepository>().deleteProduct(product.id);
+                            if (context.mounted) showAppMessage(context, 'Product deleted.');
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 );
               },
@@ -111,8 +142,10 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
   late final TextEditingController _discount;
   late final TextEditingController _stock;
   late final TextEditingController _description;
+  late final TextEditingController _imageUrl;
   late String _category;
   late List<String> _images;
+  late bool _isNew;
 
   @override
   void initState() {
@@ -123,8 +156,10 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
     _discount = TextEditingController(text: product?.compareAtPrice == null ? '' : (product!.compareAtPrice! - product.price).round().toString());
     _stock = TextEditingController(text: product?.stock.toString() ?? '');
     _description = TextEditingController(text: product?.description ?? '');
+    _imageUrl = TextEditingController(text: product?.image ?? '');
     _category = product?.category ?? 'shirts';
     _images = [if (product != null) product.image];
+    _isNew = product?.isNew ?? true;
   }
 
   @override
@@ -134,6 +169,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
     _discount.dispose();
     _stock.dispose();
     _description.dispose();
+    _imageUrl.dispose();
     super.dispose();
   }
 
@@ -151,11 +187,8 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
             return InkWell(
               onTap: () {
                 setState(() {
-                  if (_images.contains(image)) {
-                    _images.remove(image);
-                  } else if (_images.length < 5) {
-                    _images.add(image);
-                  }
+                  _images = [image];
+                  _imageUrl.text = image;
                 });
                 Navigator.pop(sheetContext);
               },
@@ -169,8 +202,11 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_images.isEmpty) {
-      showAppMessage(context, 'Add at least one product image.');
+    final img = _imageUrl.text.trim().isNotEmpty
+        ? _imageUrl.text.trim()
+        : (_images.isNotEmpty ? _images.first : '');
+    if (img.isEmpty) {
+      showAppMessage(context, 'Add at least one product image or enter an Image URL.');
       return;
     }
     await context.read<StoreRepository>().saveProduct(
@@ -181,7 +217,8 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
           discount: double.tryParse(_discount.text.trim()) ?? 0,
           stock: int.parse(_stock.text.trim()),
           description: _description.text.trim(),
-          image: _images.first,
+          image: img,
+          isNew: _isNew,
         );
     if (!mounted) return;
     showAppMessage(context, widget.product == null ? 'Product added.' : 'Product updated.');
@@ -191,6 +228,9 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
   @override
   Widget build(BuildContext context) {
     final categories = context.watch<StoreRepository>().categories;
+    final currentImage = _imageUrl.text.trim().isNotEmpty
+        ? _imageUrl.text.trim()
+        : (_images.isNotEmpty ? _images.first : null);
     return AdminPage(
       title: widget.product == null ? 'Add Product' : 'Update Product',
       body: Form(
@@ -199,42 +239,40 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: _pickImages,
-                    child: Container(
-                      height: 140,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.line),
-                      ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_photo_alternate_outlined, size: 36),
-                          SizedBox(height: 6),
-                          Text('Add Images', style: TextStyle(fontWeight: FontWeight.w800)),
-                          Text('up to 5 images', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                        ],
-                      ),
-                    ),
+            if (currentImage != null)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SizedBox(
+                    width: 130,
+                    height: 130,
+                    child: CatalogImage(image: currentImage, radius: 14),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Column(
-                  children: [
-                    for (final image in _images.take(2))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: SizedBox(width: 72, height: 72, child: CatalogImage(image: image, radius: 8)),
-                      ),
-                  ],
-                ),
-              ],
+              ),
+            const Text('Product Image URL or Preset', style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _imageUrl,
+              onChanged: (val) {
+                setState(() {
+                  if (val.trim().isNotEmpty) _images = [val.trim()];
+                });
+              },
+              decoration: AppStyles.field(
+                hint: 'https://... or choose from gallery below',
+                prefix: const Icon(Icons.link, color: AppColors.muted),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _pickImages,
+              icon: const Icon(Icons.photo_library_outlined, color: AppColors.green),
+              label: const Text('Pick Image from Preset Gallery', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700)),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: AppColors.green),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
             ),
             const SizedBox(height: 12),
             const Text('Product Name', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -246,7 +284,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
             const SizedBox(height: 12),
             const Text('Category', style: TextStyle(fontWeight: FontWeight.w800)),
             DropdownButtonFormField<String>(
-              initialValue: categories.any((item) => item.id == _category) ? _category : categories.first.id,
+              initialValue: categories.any((item) => item.id == _category) ? _category : (categories.isNotEmpty ? categories.first.id : 'shirts'),
               decoration: AppStyles.field(hint: 'Category'),
               items: [
                 for (final category in categories)
@@ -278,8 +316,53 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
               validator: (value) => (value == null || value.trim().length < 8) ? 'Enter a short description.' : null,
               decoration: AppStyles.field(hint: 'Premium quality shirt for man.'),
             ),
+            const SizedBox(height: 12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Mark as New Arrival', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('Feature on home page New Arrivals', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              value: _isNew,
+              activeThumbColor: AppColors.green,
+              onChanged: (val) => setState(() => _isNew = val),
+            ),
             const SizedBox(height: 18),
             PrimaryButton(label: widget.product == null ? 'Add Product' : 'Update Product', onPressed: _save),
+            if (widget.product != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  side: const BorderSide(color: AppColors.danger),
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Delete Product', style: TextStyle(fontWeight: FontWeight.w800)),
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogCtx) => AlertDialog(
+                      title: const Text('Delete Product?'),
+                      content: Text('Are you sure you want to delete "${widget.product!.name}"?'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(dialogCtx, false), child: const Text('Cancel')),
+                        FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+                          onPressed: () => Navigator.pop(dialogCtx, true),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true && mounted) {
+                    await context.read<StoreRepository>().deleteProduct(widget.product!.id);
+                    if (!mounted) return;
+                    showAppMessage(context, 'Product deleted.');
+                    Navigator.pop(context);
+                  }
+                },
+              ),
+            ],
           ],
         ),
       ),
@@ -301,7 +384,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
             if (!RegExp(r'^[0-9]+(\.[0-9]{1,2})?$').hasMatch(text)) return 'Enter a valid amount.';
             return null;
           },
-          decoration: AppStyles.field(hint: '0', prefix: const Text('Ã¢â€šÂ¹ ')),
+          decoration: AppStyles.field(hint: '0', prefix: const Text('₹ ')),
         ),
       ],
     );
@@ -314,9 +397,9 @@ class AdminCategoriesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<StoreRepository>();
-    final shown = store.categories.where((category) => category.id != 'winter' && category.id != 'shorts' && category.id != 'jackets').toList();
+    final shown = store.categories;
     return AdminPage(
-      title: 'Category',
+      title: 'Categories',
       actions: [
         TextButton(
           onPressed: () => _add(context),
@@ -332,7 +415,30 @@ class AdminCategoriesScreen extends StatelessWidget {
             leading: Icon(category.icon, color: AppColors.green),
             title: Text(category.name, style: const TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${store.countForCategory(category.id)} Products', style: const TextStyle(color: AppColors.muted)),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline, color: AppColors.muted, size: 20),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('Delete Category?'),
+                    content: Text('Delete category "${category.name}"?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                      FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true && context.mounted) {
+                  await context.read<StoreRepository>().deleteCategory(category.id);
+                  if (context.mounted) showAppMessage(context, 'Category deleted.');
+                }
+              },
+            ),
           );
         },
       ),
@@ -362,7 +468,10 @@ class AdminCategoriesScreen extends StatelessWidget {
         ],
       ),
     );
-    if (name != null && context.mounted) context.read<StoreRepository>().addCategory(name);
+    if (name != null && context.mounted) {
+      await context.read<StoreRepository>().addCategory(name);
+      if (context.mounted) showAppMessage(context, 'Category added.');
+    }
   }
 }
 
@@ -461,9 +570,11 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
     final orders = context.watch<StoreRepository>().orders.where((order) {
       return switch (_filter) {
         'Pending' => order.status == OrderStatus.pending,
+        'Confirmed' => order.status == OrderStatus.confirmed,
+        'Packed' => order.status == OrderStatus.packed,
         'Shipped' => order.status == OrderStatus.shipped,
         'Delivered' => order.status == OrderStatus.delivered,
-        'Cancel' => order.status == OrderStatus.cancelled,
+        'Cancelled' || 'Cancel' => order.status == OrderStatus.cancelled,
         _ => true,
       };
     }).toList();
@@ -477,7 +588,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
-                for (final label in ['All', 'Pending', 'Shipped', 'Delivered', 'Cancel'])
+                for (final label in ['All', 'Pending', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'])
                   GestureDetector(
                     onTap: () => setState(() => _filter = label),
                     child: Container(
@@ -493,30 +604,37 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
             ),
           ),
           Expanded(
-            child: ListView.separated(
-              itemCount: orders.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final order = orders[index];
-                return ListTile(
-                  onTap: () => openAdminPage(context, AdminOrderDetailsScreen(orderId: order.id)),
-                  title: Text(order.id, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: Text('${order.customerName}\n${Format.inr(order.lines.first.price)}'),
-                  isThreeLine: true,
-                  trailing: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(Format.date(order.placedAt)),
-                      Text(Format.inr(order.total), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(
-                        order.status == OrderStatus.cancelled ? 'Cancled' : order.status.label,
-                        style: TextStyle(color: statusColor(order.status.label), fontWeight: FontWeight.w800),
-                      ),
-                    ],
+            child: orders.isEmpty
+                ? Center(
+                    child: Text(
+                      _filter == 'All' ? 'No orders placed yet.' : 'No $_filter orders.',
+                      style: const TextStyle(color: AppColors.muted),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: orders.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final order = orders[index];
+                      return ListTile(
+                        onTap: () => openAdminPage(context, AdminOrderDetailsScreen(orderId: order.id)),
+                        title: Text(order.id, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: Text('${order.customerName} • ${order.lines.length} items\n${Format.inr(order.total)}'),
+                        isThreeLine: true,
+                        trailing: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(Format.date(order.placedAt)),
+                            Text(Format.inr(order.total), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            Text(
+                              order.status.label,
+                              style: TextStyle(color: statusColor(order.status.label), fontWeight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -556,7 +674,7 @@ class AdminOrderDetailsScreen extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: SizedBox(width: 56, height: 56, child: CatalogImage(image: line.image, radius: 8)),
               title: Text(line.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-              trailing: Text('${Format.inr(line.price)} Ãƒâ€” ${line.quantity}'),
+              trailing: Text('${Format.inr(line.price)} × ${line.quantity}'),
             ),
           _line('Total Amount', Format.inr(order.total)),
           const SizedBox(height: 12),
@@ -601,33 +719,126 @@ class AdminOrderStatusScreen extends StatelessWidget {
     final store = context.watch<StoreRepository>();
     final order = store.orderById(orderId);
     if (order == null) return const AdminPage(title: 'Update Order Status', body: SizedBox.shrink());
-    final currentIndex = _steps.indexOf(order.status);
+    final isCancelled = order.status == OrderStatus.cancelled;
+    final currentIndex = isCancelled ? -1 : _steps.indexOf(order.status);
+    final canAdvance = !isCancelled && currentIndex >= 0 && currentIndex < _steps.length - 1;
+
     return AdminPage(
       title: 'Update Order Status',
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Order ID', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-          Text(order.id, style: const TextStyle(color: AppColors.muted)),
+          Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Order ID', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                  Text(order.id, style: const TextStyle(color: AppColors.muted)),
+                ],
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isCancelled
+                      ? const Color(0xFFFFECEC)
+                      : (order.status == OrderStatus.delivered ? AppColors.greenSoft : const Color(0xFFE8F1FF)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  order.status.label,
+                  style: TextStyle(
+                    color: isCancelled
+                        ? AppColors.danger
+                        : (order.status == OrderStatus.delivered ? AppColors.greenDark : const Color(0xFF1976D2)),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 18),
+
+          if (isCancelled)
+            Container(
+              margin: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFECEC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.cancel, color: AppColors.danger),
+                      SizedBox(width: 8),
+                      Text('Order Cancelled', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w900, fontSize: 16)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('This order was cancelled. You can reactivate it as Pending if needed.', style: TextStyle(fontSize: 13)),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () async {
+                      await store.updateOrderStatus(order.id, OrderStatus.pending);
+                      if (context.mounted) showAppMessage(context, 'Order reopened as Pending.');
+                    },
+                    child: const Text('Reactivate to Pending'),
+                  ),
+                ],
+              ),
+            ),
+
           for (var index = 0; index < _steps.length; index++)
             _step(
               label: _steps[index].label,
               time: order.timeline[_steps[index]],
-              reached: currentIndex >= 0 && index <= currentIndex,
+              reached: !isCancelled && currentIndex >= 0 && index <= currentIndex,
               last: index == _steps.length - 1,
             ),
           const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Update Status',
-            onPressed: () {
-              if (currentIndex < 0 || currentIndex >= _steps.length - 1) {
-                showAppMessage(context, 'This order cannot move further.');
-                return;
-              }
-              store.updateOrderStatus(order.id, _steps[currentIndex + 1]);
-            },
+
+          if (canAdvance) ...[
+            PrimaryButton(
+              label: 'Advance to ${_steps[currentIndex + 1].label}',
+              onPressed: () async {
+                final next = _steps[currentIndex + 1];
+                await store.updateOrderStatus(order.id, next);
+                if (context.mounted) showAppMessage(context, 'Order updated to ${next.label}.');
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          const Text('Change Status Directly', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in OrderStatus.values)
+                ChoiceChip(
+                  label: Text(s.label),
+                  selected: order.status == s,
+                  selectedColor: s == OrderStatus.cancelled ? AppColors.danger : AppColors.green,
+                  labelStyle: TextStyle(
+                    color: order.status == s ? Colors.white : AppColors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onSelected: (selected) async {
+                    if (selected && order.status != s) {
+                      await store.updateOrderStatus(order.id, s);
+                      if (context.mounted) showAppMessage(context, 'Order status set to ${s.label}.');
+                    }
+                  },
+                ),
+            ],
           ),
+          const SizedBox(height: 20),
         ],
       ),
     );
@@ -744,8 +955,8 @@ class AdminCustomerProfileScreen extends StatelessWidget {
           Row(
             children: [
               _box('Orders', '${orders.length}'),
-              _box('TotalSpend', Format.inr(spend)),
-              _box('Wishlist', customer.id == 'yash' ? '5' : '0'),
+              _box('Total Spend', Format.inr(spend)),
+              _box('Active Orders', '${orders.where((o) => o.status != OrderStatus.delivered && o.status != OrderStatus.cancelled).length}'),
             ],
           ),
           const SizedBox(height: 16),
@@ -924,6 +1135,31 @@ class AdminCouponsScreen extends StatelessWidget {
                     ),
                   ),
                   Switch(value: coupon.active, activeThumbColor: AppColors.green, onChanged: (value) => store.toggleCoupon(coupon.code, value)),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: AppColors.muted),
+                    tooltip: 'Delete Coupon',
+                    onPressed: () async {
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Delete Coupon?'),
+                          content: Text('Delete coupon "${coupon.code}"?'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                            FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true && context.mounted) {
+                        await store.deleteCoupon(coupon.code);
+                        if (context.mounted) showAppMessage(context, 'Coupon deleted.');
+                      }
+                    },
+                  ),
                 ],
               ),
             ),
@@ -958,7 +1194,7 @@ class AdminCouponsScreen extends StatelessWidget {
     );
     if (saved != true || !context.mounted) return;
     if (!AppValidators.promoPattern.hasMatch(code.text.trim())) {
-      showAppMessage(context, 'Code must start with a letter and use 4Ã¢â‚¬â€œ15 letters or numbers.');
+      showAppMessage(context, 'Code must start with a letter and use 4 to 15 letters or numbers.');
       return;
     }
     final percentValue = int.tryParse(percent.text.trim());
@@ -1069,17 +1305,18 @@ class AdminReportsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<StoreRepository>();
-    final revenue = store.orders.fold<double>(0, (sum, order) => sum + order.total);
     return AdminPage(
-      title: 'Reports',
+      title: 'Store Reports',
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _card('Orders in this device', '${store.orders.length}'),
-          _card('Revenue from these orders', Format.inr(revenue)),
-          _card('Customers', '${store.customers.length}'),
-          _card('Live products', '${store.products.length}'),
-          _card('Low stock', '${store.lowStockProducts.length}'),
+          _card('Total Store Orders', '${store.orders.length}'),
+          _card('Total Revenue', Format.inr(store.totalRevenue)),
+          _card('Registered Customers', '${store.customers.length}'),
+          _card('Live Products in Catalog', '${store.products.length}'),
+          _card('Pending Orders', '${store.pendingOrdersCount}'),
+          _card('Delivered Orders', '${store.orders.where((o) => o.status == OrderStatus.delivered).length}'),
+          _card('Low Stock Items', '${store.lowStockProducts.length}'),
         ],
       ),
     );

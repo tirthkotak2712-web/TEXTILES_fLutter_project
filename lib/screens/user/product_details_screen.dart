@@ -6,6 +6,7 @@ import 'package:textiles/resources/app_styles.dart';
 import 'package:textiles/screens/user/shipping_address_screen.dart';
 import 'package:textiles/widgets/app_bar.dart';
 import 'package:textiles/widgets/common.dart';
+import 'package:textiles/widgets/product_card.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   const ProductDetailsScreen({super.key, required this.productId});
@@ -31,7 +32,13 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           Expanded(
             child: Stack(
               children: [
-                Positioned.fill(child: Image.asset(product.image, fit: BoxFit.contain)),
+                Positioned.fill(
+                  child: CatalogImage(
+                    image: product.image,
+                    fit: BoxFit.contain,
+                    radius: 0,
+                  ),
+                ),
                 SafeArea(
                   child: Row(
                     children: [

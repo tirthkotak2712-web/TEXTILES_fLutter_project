@@ -62,8 +62,9 @@ class FirebaseService {
 
   /// Add a new product; returns the generated document ID.
   static Future<String> addProduct(Product p) async {
-    final ref = await _products.add(_productToMap(p));
-    return ref.id;
+    final docRef = p.id.isNotEmpty ? _products.doc(p.id) : _products.doc();
+    await docRef.set(_productToMap(p));
+    return docRef.id;
   }
 
   /// Update a product by its Firestore document ID.
@@ -86,6 +87,12 @@ class FirebaseService {
     return s.docs.map(_categoryFromDoc).toList();
   }
 
+  static Future<void> addCategory(StoreCategory c) =>
+      _categories.doc(c.id).set(c.toJson(), SetOptions(merge: true));
+
+  static Future<void> deleteCategory(String id) =>
+      _categories.doc(id).delete();
+
   // ─── Orders ────────────────────────────────────────────────────────────────
 
   /// Stream ALL orders (admin view).
@@ -104,9 +111,13 @@ class FirebaseService {
 
   /// Place a new order; returns the generated order ID.
   static Future<String> placeOrder(ShopOrder order) async {
-    final map = _orderToMap(order);
-    final ref = await _orders.add(map);
-    return ref.id;
+    final orderId = order.id.isNotEmpty
+        ? order.id
+        : 'TX${DateTime.now().millisecondsSinceEpoch.toString().substring(3)}';
+    final orderWithId = order.copyWith(id: orderId);
+    final map = _orderToMap(orderWithId);
+    await _orders.doc(orderId).set(map);
+    return orderId;
   }
 
   /// Update the status of an existing order.
@@ -313,6 +324,8 @@ class FirebaseService {
       blurb: d['blurb'] as String? ?? '',
       onHome: d['onHome'] as bool? ?? false,
       onGrid: d['onGrid'] as bool? ?? false,
+      image: d['image'] as String?,
+      order: (d['order'] as num? ?? 99).toInt(),
     );
   }
 

@@ -34,16 +34,9 @@ class ProductCard extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: ColoredBox(
-                      color: const Color(0xFFF3F1EC),
-                      child: Image.asset(
-                        product.image,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Center(child: Icon(Icons.checkroom_outlined, color: AppColors.muted)),
-                      ),
-                    ),
+                  child: CatalogImage(
+                    image: product.image,
+                    radius: 16,
                   ),
                 ),
                 if (showHeart)
@@ -105,22 +98,46 @@ class CatalogImage extends StatelessWidget {
     super.key,
     required this.image,
     this.radius = 12,
+    this.fit = BoxFit.cover,
+    this.width,
+    this.height,
   });
 
   final String image;
   final double radius;
+  final BoxFit fit;
+  final double? width;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
+    final isNetwork = image.startsWith('http://') || image.startsWith('https://');
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: ColoredBox(
         color: const Color(0xFFF3F1EC),
-        child: Image.asset(
-          image,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          errorBuilder: (_, _, _) => const Center(child: Icon(Icons.checkroom_outlined, color: AppColors.muted)),
+        child: SizedBox(
+          width: width ?? double.infinity,
+          height: height ?? double.infinity,
+          child: isNetwork
+              ? Image.network(
+                  image,
+                  fit: fit,
+                  errorBuilder: (_, _, _) => const Center(
+                    child: Icon(Icons.checkroom_outlined, color: AppColors.muted, size: 28),
+                  ),
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                  },
+                )
+              : Image.asset(
+                  image,
+                  fit: fit,
+                  errorBuilder: (_, _, _) => const Center(
+                    child: Icon(Icons.checkroom_outlined, color: AppColors.muted, size: 28),
+                  ),
+                ),
         ),
       ),
     );

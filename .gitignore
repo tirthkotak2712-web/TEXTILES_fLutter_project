@@ -1,3 +1,9 @@
+# Secrets and credentials
+serviceAccountKey*.json
+
+# Node.js
+node_modules/
+
 # Miscellaneous
 *.class
 *.log

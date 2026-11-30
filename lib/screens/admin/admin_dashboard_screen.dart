@@ -18,7 +18,7 @@ class AdminDashboardScreen extends StatelessWidget {
     return Scaffold(
       drawer: const AdminDrawer(),
       appBar: AppBar(
-        title: const Text('Admin DashBoard', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
             onPressed: () => openAdminPage(context, const AdminNotificationsScreen()),
@@ -30,18 +30,17 @@ class AdminDashboardScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: AppColors.line),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.calendar_today_outlined, size: 16),
-                SizedBox(width: 8),
-                Text('12 May - 18 May 2026'),
-                Icon(Icons.keyboard_arrow_down),
+                const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.green),
+                const SizedBox(width: 8),
+                Text('Today: ${Format.date(DateTime.now())}', style: const TextStyle(fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -54,37 +53,53 @@ class AdminDashboardScreen extends StatelessWidget {
             crossAxisSpacing: 10,
             childAspectRatio: 1.45,
             children: [
-              _stat(context, 'Total Revenue', Format.inr(StoreRepository.headlineRevenue), const AdminReportsScreen()),
-              _stat(context, 'Total Order', '${StoreRepository.headlineOrders}', const AdminOrdersScreen()),
-              _stat(context, 'Total Customers', '${StoreRepository.headlineCustomers}', const AdminCustomersScreen()),
-              _stat(context, 'Products', '${StoreRepository.headlineProducts}', const AdminProductsScreen()),
-              _stat(context, 'Pending Orders', '${StoreRepository.headlinePending}', const AdminOrdersScreen(initialFilter: 'Pending')),
-              _stat(context, 'Low Stock Items', '${store.lowStockProducts.length}', const AdminInventoryScreen(lowOnly: true)),
+              _stat(context, 'Total Revenue', Format.inr(store.totalRevenue), const AdminReportsScreen()),
+              _stat(context, 'Total Orders', '${store.totalOrdersCount}', const AdminOrdersScreen()),
+              _stat(context, 'Total Customers', '${store.totalCustomersCount}', const AdminCustomersScreen()),
+              _stat(context, 'Products', '${store.totalProductsCount}', const AdminProductsScreen()),
+              _stat(context, 'Pending Orders', '${store.pendingOrdersCount}', const AdminOrdersScreen(initialFilter: 'Pending')),
+              _stat(context, 'Low Stock Items', '${store.lowStockProductsCount}', const AdminInventoryScreen(lowOnly: true)),
             ],
           ),
-          const SizedBox(height: 16),
-          const Text('Best Sellers', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const SizedBox(height: 20),
+          const Text('Top Products', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 8),
-          for (final product in sellers)
+          if (sellers.isEmpty)
             Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(20),
               decoration: AppStyles.card(),
-              child: Row(
-                children: [
-                  SizedBox(width: 56, height: 64, child: CatalogImage(image: product.image, radius: 8)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(product.name, style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('${product.weeklySales}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-                      const Text('SALES THIS\nWEEK', textAlign: TextAlign.right, style: TextStyle(fontSize: 10, color: AppColors.muted)),
-                    ],
-                  ),
-                ],
+              alignment: Alignment.center,
+              child: const Text('No products available.', style: TextStyle(color: AppColors.muted)),
+            )
+          else
+            for (final product in sellers)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: AppStyles.card(),
+                child: Row(
+                  children: [
+                    SizedBox(width: 56, height: 64, child: CatalogImage(image: product.image, radius: 8)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(product.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          Text(Format.inr(product.price), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('Stock: ${product.stock}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppColors.green)),
+                        Text(product.category.toUpperCase(), style: const TextStyle(fontSize: 10, color: AppColors.muted, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
         ],
       ),
     );
@@ -100,9 +115,9 @@ class AdminDashboardScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 13)),
+            Text(label, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
             const Spacer(),
-            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           ],
         ),
       ),

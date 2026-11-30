@@ -47,11 +47,6 @@ class SeedService {
       'shippingFee': 199.0,
       'taxRate': 0.05,
       'currency': 'INR (₹)',
-      'headlineRevenue': 245890.0,
-      'headlineOrders': 1248,
-      'headlineCustomers': 2356,
-      'headlineProducts': 356,
-      'headlinePending': 84,
     }, SetOptions(merge: true));
   }
 

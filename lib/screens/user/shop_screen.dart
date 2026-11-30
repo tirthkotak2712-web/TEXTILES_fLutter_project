@@ -8,7 +8,6 @@ import 'package:textiles/screens/user/product_details_screen.dart';
 import 'package:textiles/screens/user/search_screen.dart';
 import 'package:textiles/widgets/app_bar.dart';
 import 'package:textiles/widgets/bottom_nav.dart';
-import 'package:textiles/resources/app_images.dart';
 import 'package:textiles/widgets/product_card.dart';
 import 'package:textiles/widgets/user_drawer.dart';
 
@@ -20,6 +19,9 @@ class ShopScreen extends StatelessWidget {
     final store = context.watch<StoreRepository>();
     final banner = store.activeBanner;
     final arrivals = store.newArrivals;
+    final allProducts = store.products;
+    final categories = store.categories;
+
     return Scaffold(
       drawer: const UserDrawer(),
       appBar: const TextilesAppBar(
@@ -101,12 +103,20 @@ class ShopScreen extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset(
-                      banner.image,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const ColoredBox(color: Color(0xFFE7E2D8)),
-                    ),
+                    banner.image.startsWith('http://') ||
+                            banner.image.startsWith('https://')
+                        ? Image.network(
+                            banner.image,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const ColoredBox(color: Color(0xFFE7E2D8)),
+                          )
+                        : Image.asset(
+                            banner.image,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const ColoredBox(color: Color(0xFFE7E2D8)),
+                          ),
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -156,52 +166,52 @@ class ShopScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 18),
-          const Text(
-            'Categories(Men)',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              const Text(
+                'Categories',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => selectTab(context, 1),
+                child: const Text(
+                  'See All',
+                  style: TextStyle(
+                    color: AppColors.green,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _categoryBubble(
-                context,
-                label: 'T-Shirts',
-                image: AppImages.monkeyTee,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const CategoryProductsScreen(categoryId: 'tshirts'),
+          SizedBox(
+            height: 100,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final cat in categories)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: _categoryBubble(
+                      context,
+                      label: cat.name,
+                      image: cat.image,
+                      icon: cat.icon,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              CategoryProductsScreen(categoryId: cat.id),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              _categoryBubble(
-                context,
-                label: 'Shirts',
-                image: AppImages.stripeShirt,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const CategoryProductsScreen(categoryId: 'shirts'),
-                  ),
-                ),
-              ),
-              _categoryBubble(
-                context,
-                label: 'Jeans',
-                image: AppImages.blackJeans,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const CategoryProductsScreen(categoryId: 'jeans'),
-                  ),
-                ),
-              ),
-              _moreBubble(context),
-            ],
+                _moreBubble(context),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
           Row(
@@ -220,7 +230,7 @@ class ShopScreen extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'The latest curated textiles for your home.',
+                      'The latest curated textiles.',
                       style: TextStyle(color: AppColors.muted, fontSize: 13),
                     ),
                   ],
@@ -247,31 +257,94 @@ class ShopScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: arrivals.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 14,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.62,
-            ),
-            itemBuilder: (context, index) {
-              final product = arrivals[index];
-              return ProductCard(
-                product: product,
-                showHeart: true,
-                showRating: true,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => ProductDetailsScreen(productId: product.id),
+          arrivals.isEmpty
+              ? Container(
+                  height: 120,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF7F7F7),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Text(
+                    'No products added yet.',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                )
+              : GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: arrivals.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.62,
+                  ),
+                  itemBuilder: (context, index) {
+                    final product = arrivals[index];
+                    return ProductCard(
+                      product: product,
+                      showHeart: true,
+                      showRating: true,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ProductDetailsScreen(productId: product.id),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+          if (allProducts.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                const Text(
+                  'All Products',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-              );
-            },
-          ),
+                const Spacer(),
+                Text(
+                  '${allProducts.length} Items',
+                  style: const TextStyle(
+                    color: AppColors.muted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: allProducts.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.62,
+              ),
+              itemBuilder: (context, index) {
+                final product = allProducts[index];
+                return ProductCard(
+                  product: product,
+                  showHeart: true,
+                  showRating: true,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          ProductDetailsScreen(productId: product.id),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: const AppBottomNav(index: 0),
@@ -281,9 +354,13 @@ class ShopScreen extends StatelessWidget {
   Widget _categoryBubble(
     BuildContext context, {
     required String label,
-    required String image,
+    String? image,
+    IconData? icon,
     required VoidCallback onTap,
   }) {
+    final hasImg = image != null && image.isNotEmpty;
+    final isNetwork =
+        hasImg && (image.startsWith('http://') || image.startsWith('https://'));
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
@@ -292,20 +369,44 @@ class ShopScreen extends StatelessWidget {
           children: [
             ClipOval(
               child: SizedBox(
-                width: 72,
-                height: 72,
-                child: Image.asset(
-                  image,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const ColoredBox(
-                    color: Color(0xFFF3F1EC),
-                    child: Icon(Icons.checkroom_outlined),
-                  ),
+                width: 68,
+                height: 68,
+                child: ColoredBox(
+                  color: const Color(0xFFF3F1EC),
+                  child: hasImg
+                      ? (isNetwork
+                          ? Image.network(
+                              image,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                icon ?? Icons.checkroom_outlined,
+                                color: AppColors.green,
+                              ),
+                            )
+                          : Image.asset(
+                              image,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                icon ?? Icons.checkroom_outlined,
+                                color: AppColors.green,
+                              ),
+                            ))
+                      : Icon(
+                          icon ?? Icons.checkroom_outlined,
+                          color: AppColors.green,
+                          size: 28,
+                        ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),
@@ -320,12 +421,15 @@ class ShopScreen extends StatelessWidget {
         child: Column(
           children: [
             CircleAvatar(
-              radius: 36,
-              backgroundColor: Colors.white,
-              child: Icon(Icons.more_horiz, color: AppColors.ink),
+              radius: 34,
+              backgroundColor: Color(0xFFF3F1EC),
+              child: Icon(Icons.more_horiz, color: AppColors.green, size: 28),
             ),
-            SizedBox(height: 8),
-            Text('More', style: TextStyle(fontSize: 13)),
+            SizedBox(height: 6),
+            Text(
+              'More',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           ],
         ),
       ),

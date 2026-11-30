@@ -61,11 +61,18 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // ─── Orders (Customers read/create their own, admins manage all) ───────────
+    // ─── Orders (Customers read/create their own, cancel their own, admins manage all) ───
     match /orders/{orderId} {
       allow read: if isAdmin() || (isAuthenticated() && resource.data.customerId == request.auth.uid);
       allow create: if isAuthenticated() && request.resource.data.customerId == request.auth.uid;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isAuthenticated() &&
+        resource.data.customerId == request.auth.uid &&
+        request.resource.data.status == 'cancelled' &&
+        resource.data.status != 'shipped' &&
+        resource.data.status != 'delivered'
+      );
+      allow delete: if isAdmin();
     }
 
     // ─── Customer Profiles (Users manage their own profile, admins inspect) ───

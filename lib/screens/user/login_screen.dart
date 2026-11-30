@@ -51,8 +51,14 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _enter(bool admin) async {
     final store = context.read<StoreRepository>();
     if (admin) {
-      store.loginAsAdmin();
+      setState(() => _busy = true);
+      final error = await store.loginAsAdmin();
       if (!mounted) return;
+      setState(() => _busy = false);
+      if (error != null) {
+        showAppMessage(context, error);
+        return;
+      }
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute<void>(builder: (_) => const AdminDashboardScreen()),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:textiles/resources/app_images.dart';
 
 class StoreCategory {
   const StoreCategory({
@@ -9,6 +10,7 @@ class StoreCategory {
     this.blurb = 'This is best collection of Shop',
     this.onHome = false,
     this.onGrid = false,
+    this.order = 99,
   });
 
   final String id;
@@ -18,15 +20,17 @@ class StoreCategory {
   final String blurb;
   final bool onHome;
   final bool onGrid;
+  final int order;
 
-  /// Factory used when reading from Firestore (no IconData stored in Firestore;
-  /// we resolve the icon locally via [_iconForCategory]).
+  /// Factory used when reading from Firestore.
   factory StoreCategory.fromFirestore({
     required String id,
     required String name,
     required String blurb,
     required bool onHome,
     required bool onGrid,
+    String? image,
+    int order = 99,
   }) {
     return StoreCategory(
       id: id,
@@ -35,8 +39,19 @@ class StoreCategory {
       blurb: blurb,
       onHome: onHome,
       onGrid: onGrid,
+      image: image ?? _imageForCategory(id),
+      order: order,
     );
   }
+
+  static String? _imageForCategory(String id) => switch (id) {
+        'tshirts' => AppImages.categoryTshirts,
+        'shirts' => AppImages.categoryShirts,
+        'pants' => AppImages.categoryPants,
+        'shorts' => AppImages.categoryShort,
+        'winter' => AppImages.categoryWinter,
+        _ => null,
+      };
 
   /// Maps category IDs to Material icons.
   static IconData _iconForCategory(String id) => switch (id) {
@@ -59,5 +74,7 @@ class StoreCategory {
         'blurb': blurb,
         'onHome': onHome,
         'onGrid': onGrid,
+        'image': image,
+        'order': order,
       };
 }

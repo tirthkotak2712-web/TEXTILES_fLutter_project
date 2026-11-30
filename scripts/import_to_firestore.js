@@ -26,14 +26,15 @@ if (!fs.existsSync(keyPath)) {
   process.exit(1);
 }
 
-const admin = require('firebase-admin');
+const { initializeApp, cert } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
 const serviceAccount = require(keyPath);
 
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
+initializeApp({
+  credential: cert(serviceAccount)
 });
 
-const db = admin.firestore();
+const db = getFirestore();
 
 async function importData() {
   const rawData = fs.readFileSync(dataFile, 'utf-8');

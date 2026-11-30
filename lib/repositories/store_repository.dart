@@ -13,7 +13,6 @@ import 'package:textiles/models/product.dart';
 import 'package:textiles/models/review.dart';
 import 'package:textiles/models/store_banner.dart';
 import 'package:textiles/core/validators.dart';
-import 'package:textiles/resources/app_images.dart';
 import 'package:textiles/resources/app_text.dart';
 import 'package:textiles/services/auth_service.dart';
 import 'package:textiles/services/firebase_service.dart';
@@ -56,27 +55,11 @@ class StoreRepository extends ChangeNotifier {
   final List<CartItem> _cart = [];
   final List<String> _wishlist = [];
   final List<StoreNotification> _notifications = [];
-  final List<String> _recentSearches = [
-    'T-Shirts',
-    'Shirts',
-    'Pants',
-    'Shorts',
-    'Winter',
-  ];
+  // Recent searches — session-only, not persisted
+  final List<String> _recentSearches = [];
 
-  // ─── Categories (resolved locally with icons) ──────────────────────────────
-  final List<StoreCategory> _categories = [
-    const StoreCategory(id: 'tshirts', name: 'T-Shirts', icon: Icons.checkroom_outlined, image: AppImages.categoryTshirts, onHome: true, onGrid: true),
-    const StoreCategory(id: 'shirts', name: 'Shirts', icon: Icons.dry_cleaning_outlined, image: AppImages.categoryShirts, onHome: true, onGrid: true),
-    const StoreCategory(id: 'jeans', name: 'Jeans', icon: Icons.straighten, onHome: true),
-    const StoreCategory(id: 'pants', name: 'Pants', icon: Icons.straighten, image: AppImages.categoryPants, onGrid: true),
-    const StoreCategory(id: 'shorts', name: 'Shorts', icon: Icons.short_text, image: AppImages.categoryShort, onGrid: true),
-    const StoreCategory(id: 'winter', name: 'Winter', icon: Icons.ac_unit_outlined, image: AppImages.categoryWinter, onGrid: true),
-    const StoreCategory(id: 'hoodies', name: 'Hoodies', icon: Icons.checkroom),
-    const StoreCategory(id: 'jackets', name: 'Jackets', icon: Icons.checkroom),
-    const StoreCategory(id: 'blazers', name: 'Blazer', icon: Icons.business_center_outlined),
-    const StoreCategory(id: 'accessories', name: 'Accessories', icon: Icons.shopping_bag_outlined),
-  ];
+  // ─── Categories (populated from Firestore stream on startup) ───────────────
+  final List<StoreCategory> _categories = [];
 
   // ─── Session ───────────────────────────────────────────────────────────────
   String? _sessionName;
@@ -96,14 +79,20 @@ class StoreRepository extends ChangeNotifier {
   double _shippingFee = 199;
   double _taxRate = 0.05;
   String _currency = 'INR (₹)';
-  static const headlineRevenue = 245890.0;
-  static const headlineOrders = 1248;
-  static const headlineCustomers = 2356;
-  static const headlineProducts = 356;
-  static const headlinePending = 84;
+
+  // ─── Dynamic store metrics ────────────────────────────────────────────────
+  double get totalRevenue => _orders.fold<double>(0, (sum, o) => sum + o.total);
+  int get totalOrdersCount => _orders.length;
+  int get totalCustomersCount => _customers.length;
+  int get totalProductsCount => _products.length;
+  int get pendingOrdersCount =>
+      _orders.where((o) => o.status == OrderStatus.pending).length;
+  int get lowStockProductsCount =>
+      _products.where((p) => p.isLowStock).length;
 
   // ─── Firestore subscriptions ───────────────────────────────────────────────
   StreamSubscription<List<Product>>? _productsSub;
+  StreamSubscription<List<StoreCategory>>? _categoriesSub;
   StreamSubscription<List<ShopOrder>>? _ordersSub;
   StreamSubscription<List<Customer>>? _customersSub;
   StreamSubscription<List<ProductReview>>? _reviewsSub;
@@ -139,6 +128,7 @@ class StoreRepository extends ChangeNotifier {
   String get sessionName => _sessionName ?? 'Guest';
   String get sessionEmail => _sessionEmail ?? '';
   String get sessionPhone => _sessionPhone ?? '';
+  String? get customerId => _customerId;
   int get tabIndex => _tabIndex;
   String? get appliedCouponCode => _appliedCoupon;
   String? get selectedAddressId => _selectedAddressId;
@@ -154,10 +144,36 @@ class StoreRepository extends ChangeNotifier {
   // ─── Initialise ────────────────────────────────────────────────────────────
 
   void _init() {
-    _listenToGlobalCollections();
+    _listenToPublicCollections();
+    _checkInitialAuth();
   }
 
-  void _listenToGlobalCollections() {
+  void _checkInitialAuth() {
+    final current = AuthService.currentUser;
+    if (current != null) {
+      if (current.email?.toLowerCase() == AppText.demoAdminEmail.toLowerCase()) {
+        _signIn(
+          name: 'Admin',
+          email: AppText.demoAdminEmail,
+          phone: '',
+          admin: true,
+          customerId: current.uid,
+        );
+        _listenToAdminCollections();
+      } else {
+        _signIn(
+          name: current.displayName ?? 'Customer',
+          email: current.email ?? '',
+          phone: '',
+          admin: false,
+          customerId: current.uid,
+        );
+        _listenToUserCollections(current.uid);
+      }
+    }
+  }
+
+  void _listenToPublicCollections() {
     _productsSub = FirebaseService.streamProducts().listen((data) {
       _products
         ..clear()
@@ -165,6 +181,42 @@ class StoreRepository extends ChangeNotifier {
       notifyListeners();
     }, onError: _handleStreamError);
 
+    _categoriesSub = FirebaseService.streamCategories().listen((data) {
+      if (data.isNotEmpty) {
+        _categories
+          ..clear()
+          ..addAll(data);
+        notifyListeners();
+      }
+    }, onError: _handleStreamError);
+
+    _bannersSub = FirebaseService.streamBanners().listen((data) {
+      _banners
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _reviewsSub = FirebaseService.streamReviews().listen((data) {
+      _reviews
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    _settingsSub = FirebaseService.streamSettings().listen((data) {
+      _shippingFee = (data['shippingFee'] as num? ?? 199).toDouble();
+      _taxRate = (data['taxRate'] as num? ?? 0.05).toDouble();
+      _currency = data['currency'] as String? ?? 'INR (₹)';
+      notifyListeners();
+    }, onError: _handleStreamError);
+  }
+
+  void _listenToAdminCollections() {
+    _cancelAdminSubs();
+    _cancelUserSubs();
+
+    _ordersSub?.cancel();
     _ordersSub = FirebaseService.streamAllOrders().listen((data) {
       _orders
         ..clear()
@@ -179,22 +231,8 @@ class StoreRepository extends ChangeNotifier {
       notifyListeners();
     }, onError: _handleStreamError);
 
-    _reviewsSub = FirebaseService.streamReviews().listen((data) {
-      _reviews
-        ..clear()
-        ..addAll(data);
-      notifyListeners();
-    }, onError: _handleStreamError);
-
     _couponsSub = FirebaseService.streamCoupons().listen((data) {
       _coupons
-        ..clear()
-        ..addAll(data);
-      notifyListeners();
-    }, onError: _handleStreamError);
-
-    _bannersSub = FirebaseService.streamBanners().listen((data) {
-      _banners
         ..clear()
         ..addAll(data);
       notifyListeners();
@@ -206,17 +244,35 @@ class StoreRepository extends ChangeNotifier {
         ..addAll(data);
       notifyListeners();
     }, onError: _handleStreamError);
+  }
 
-    _settingsSub = FirebaseService.streamSettings().listen((data) {
-      _shippingFee = (data['shippingFee'] as num? ?? 199).toDouble();
-      _taxRate = (data['taxRate'] as num? ?? 0.05).toDouble();
-      _currency = data['currency'] as String? ?? 'INR (₹)';
-      notifyListeners();
-    }, onError: _handleStreamError);
+  void _cancelAdminSubs() {
+    _customersSub?.cancel();
+    _couponsSub?.cancel();
+    _paymentsSub?.cancel();
   }
 
   void _listenToUserCollections(String uid) {
     _cancelUserSubs();
+    _cancelAdminSubs();
+
+    // Stream user orders from Firestore
+    _ordersSub?.cancel();
+    _ordersSub = FirebaseService.streamCustomerOrders(uid).listen((data) {
+      _orders
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: _handleStreamError);
+
+    // Stream coupons for user
+    _couponsSub?.cancel();
+    _couponsSub = FirebaseService.streamCoupons().listen((data) {
+      _coupons
+        ..clear()
+        ..addAll(data);
+      notifyListeners();
+    }, onError: (_) {});
 
     _cartSub = FirebaseService.streamCart(uid).listen((data) {
       _cart
@@ -229,6 +285,9 @@ class StoreRepository extends ChangeNotifier {
       _addresses
         ..clear()
         ..addAll(data);
+      if (_selectedAddressId == null && _addresses.isNotEmpty) {
+        _selectedAddressId = _addresses.where((a) => a.isDefault).firstOrNull?.id ?? _addresses.first.id;
+      }
       notifyListeners();
     });
 
@@ -253,18 +312,40 @@ class StoreRepository extends ChangeNotifier {
 
   // ─── Categories ────────────────────────────────────────────────────────────
 
-  void addCategory(String name) {
+  Future<void> addCategory(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
     final id = trimmed.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
-    if (_categories.any((c) => c.id == id)) return;
-    _categories.add(StoreCategory(
+    final cat = StoreCategory(
       id: id,
       name: trimmed,
       icon: Icons.checkroom_outlined,
       onGrid: true,
-    ));
+      onHome: true,
+      order: _categories.length + 1,
+    );
+    final exists = _categories.indexWhere((c) => c.id == id);
+    if (exists >= 0) {
+      _categories[exists] = cat;
+    } else {
+      _categories.add(cat);
+    }
     notifyListeners();
+    try {
+      await FirebaseService.addCategory(cat);
+    } catch (e) {
+      debugPrint('Firestore addCategory error: $e');
+    }
+  }
+
+  Future<void> deleteCategory(String id) async {
+    _categories.removeWhere((c) => c.id == id);
+    notifyListeners();
+    try {
+      await FirebaseService.deleteCategory(id);
+    } catch (e) {
+      debugPrint('Firestore deleteCategory error: $e');
+    }
   }
 
   // ─── Product look-ups ──────────────────────────────────────────────────────
@@ -299,13 +380,19 @@ class StoreRepository extends ChangeNotifier {
   }
 
   List<Product> productsForCategory(String categoryId) {
-    if (categoryId == 'new') return _products.where((p) => p.isNew).toList();
-    if (categoryId == 'winter') {
+    final norm = categoryId.toLowerCase();
+    if (norm == 'new') return _products.where((p) => p.isNew).toList();
+    if (norm == 'winter') {
       return _products
-          .where((p) => p.category == 'hoodies' || p.category == 'jackets')
+          .where((p) =>
+              p.category.toLowerCase() == 'winter' ||
+              p.category.toLowerCase() == 'hoodies' ||
+              p.category.toLowerCase() == 'jackets')
           .toList();
     }
-    return _products.where((p) => p.category == categoryId).toList();
+    return _products
+        .where((p) => p.category.toLowerCase() == norm)
+        .toList();
   }
 
   int countForCategory(String categoryId) =>
@@ -314,12 +401,29 @@ class StoreRepository extends ChangeNotifier {
   List<Product> get wishlistProducts =>
       _wishlist.map(productById).whereType<Product>().toList(growable: false);
 
-  List<Product> get newArrivals => _products.where((p) => p.isNew).toList();
+  List<Product> get newArrivals {
+    final list = _products.where((p) => p.isNew).toList();
+    if (list.isNotEmpty) return list;
+    return _products.take(6).toList();
+  }
 
   List<Product> get bestSellers {
-    final ranked = [..._products]
-      ..sort((a, b) => b.weeklySales.compareTo(a.weeklySales));
-    return ranked.where((p) => p.weeklySales > 0).take(2).toList();
+    if (_products.isEmpty) return const [];
+    final salesCount = <String, int>{};
+    for (final order in _orders) {
+      if (order.status != OrderStatus.cancelled) {
+        for (final line in order.lines) {
+          salesCount[line.productId] =
+              (salesCount[line.productId] ?? 0) + line.quantity;
+        }
+      }
+    }
+    final ranked = [..._products]..sort((a, b) {
+        final aCount = (salesCount[a.id] ?? 0) > 0 ? (salesCount[a.id] ?? 0) : a.weeklySales;
+        final bCount = (salesCount[b.id] ?? 0) > 0 ? (salesCount[b.id] ?? 0) : b.weeklySales;
+        return bCount.compareTo(aCount);
+      });
+    return ranked.take(5).toList();
   }
 
   List<Product> get lowStockProducts =>
@@ -328,8 +432,12 @@ class StoreRepository extends ChangeNotifier {
   List<ShopOrder> ordersForCustomer(String customerId) =>
       _orders.where((o) => o.customerId == customerId).toList(growable: false);
 
-  List<ShopOrder> get myOrders =>
-      _customerId == null ? const [] : ordersForCustomer(_customerId!);
+  List<ShopOrder> get myOrders {
+    if (_customerId == null) return const [];
+    // The Firestore stream for customers already filters by UID.
+    // This getter is therefore an identity pass-through for the user's orders list.
+    return _orders.where((o) => o.customerId == _customerId).toList(growable: false);
+  }
 
   int get activeOrderCount => myOrders
       .where((o) =>
@@ -388,74 +496,83 @@ class StoreRepository extends ChangeNotifier {
       return 'Enter your email and password.';
     }
 
-    // Admin short-circuit (hardcoded admin credentials still work)
-    if (trimmed == AppText.demoAdminEmail &&
-        password == AppText.demoAdminPassword) {
-      _signIn(
-        name: 'Admin',
-        email: AppText.demoAdminEmail,
-        phone: '',
-        admin: true,
-        customerId: 'admin',
-      );
-      return null;
+    if (trimmed == AppText.demoAdminEmail.toLowerCase()) {
+      return await loginAsAdmin(password: password);
     }
 
     _setLoading(true);
     try {
-      final cred = await AuthService.signIn(trimmed, password);
+      UserCredential cred;
+      try {
+        cred = await AuthService.signIn(trimmed, password);
+      } on FirebaseAuthException catch (e) {
+        if (trimmed == AppText.demoShopEmail.toLowerCase() &&
+            (e.code == 'user-not-found' || e.code == 'invalid-credential')) {
+          try {
+            cred = await AuthService.signUp(
+              trimmed,
+              password,
+              displayName: 'Customer',
+            );
+          } catch (_) {
+            rethrow;
+          }
+        } else {
+          rethrow;
+        }
+      }
       final uid = cred.user!.uid;
       final customer = await FirebaseService.fetchCustomer(uid);
       _signIn(
-        name: cred.user?.displayName ?? customer?.name ?? 'Tirth Kotak',
+        name: cred.user?.displayName ?? customer?.name ?? 'Customer',
         email: trimmed,
-        phone: customer?.phone ?? '+91 9876543210',
+        phone: customer?.phone ?? '',
         admin: false,
         customerId: uid,
       );
       _listenToUserCollections(uid);
       return null;
     } on FirebaseAuthException catch (e) {
-      if (trimmed == AppText.demoShopEmail.toLowerCase() &&
-          password == AppText.demoShopPassword) {
-        _signIn(
-          name: 'Tirth Kotak',
-          email: AppText.demoShopEmail,
-          phone: '+91 9876543210',
-          admin: false,
-          customerId: 'tirth',
-        );
-        _listenToUserCollections('tirth');
-        return null;
-      }
       return AuthService.friendlyError(e);
     } catch (e) {
-      if (trimmed == AppText.demoShopEmail.toLowerCase() &&
-          password == AppText.demoShopPassword) {
-        _signIn(
-          name: 'Tirth Kotak',
-          email: AppText.demoShopEmail,
-          phone: '+91 9876543210',
-          admin: false,
-          customerId: 'tirth',
-        );
-        _listenToUserCollections('tirth');
-        return null;
-      }
       return 'Sign-in failed. Please try again.';
     } finally {
       _setLoading(false);
     }
   }
 
-  void loginAsAdmin() {
-    _signIn(
-      name: 'Admin',
-      email: AppText.demoAdminEmail,
-      phone: '',
-      admin: true,
-      customerId: 'admin',
-    );
+  Future<String?> loginAsAdmin({String? password}) async {
+    _setLoading(true);
+    try {
+      final pass = password ?? AppText.demoAdminPassword;
+      UserCredential? cred;
+      try {
+        cred = await AuthService.signIn(AppText.demoAdminEmail, pass);
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
+          try {
+            cred = await AuthService.signUp(
+              AppText.demoAdminEmail,
+              pass,
+              displayName: 'Admin User',
+            );
+          } catch (_) {}
+        }
+      } catch (_) {}
+
+      final uid = cred?.user?.uid ?? 'admin';
+      _signIn(
+        name: 'Admin',
+        email: AppText.demoAdminEmail,
+        phone: '',
+        admin: true,
+        customerId: uid,
+      );
+      _listenToAdminCollections();
+      return null;
+    } finally {
+      _setLoading(false);
+    }
   }
 
   /// Register a new customer with Firebase Auth + create Firestore record.
@@ -538,7 +655,11 @@ class StoreRepository extends ChangeNotifier {
     _cart.clear();
     _addresses.clear();
     _wishlist.clear();
+    _orders.clear();
+    _customers.clear();
+    _payments.clear();
     _cancelUserSubs();
+    _cancelAdminSubs();
     notifyListeners();
   }
 
@@ -688,6 +809,7 @@ class StoreRepository extends ChangeNotifier {
     required String name,
     required String lines,
     required String phone,
+    bool isDefault = false,
   }) async {
     final uid = _customerId;
     if (uid == null) return;
@@ -697,10 +819,27 @@ class StoreRepository extends ChangeNotifier {
       name: name,
       lines: lines,
       phone: phone,
+      isDefault: isDefault || _addresses.isEmpty,
     );
-    await FirebaseService.upsertAddress(uid, address);
+    _addresses.add(address);
     _selectedAddressId = address.id;
     notifyListeners();
+    await FirebaseService.upsertAddress(uid, address);
+  }
+
+  Future<void> deleteAddress(String id) async {
+    final uid = _customerId;
+    if (uid == null) return;
+    _addresses.removeWhere((a) => a.id == id);
+    if (_selectedAddressId == id) {
+      _selectedAddressId = _addresses.isNotEmpty ? _addresses.first.id : null;
+    }
+    notifyListeners();
+    try {
+      await FirebaseService.deleteAddress(uid, id);
+    } catch (e) {
+      debugPrint('Firestore deleteAddress error: $e');
+    }
   }
 
   // ─── Payment ───────────────────────────────────────────────────────────────
@@ -788,6 +927,7 @@ class StoreRepository extends ChangeNotifier {
     required int stock,
     required String description,
     required String image,
+    bool? isNew,
   }) async {
     final compare = discount > 0 ? price + discount : null;
     final p = Product(
@@ -799,7 +939,7 @@ class StoreRepository extends ChangeNotifier {
       stock: stock,
       image: image,
       description: description,
-      isNew: id == null,
+      isNew: isNew ?? (id == null),
       subtitle: description,
     );
     _setLoading(true);
@@ -815,7 +955,13 @@ class StoreRepository extends ChangeNotifier {
   }
 
   Future<void> deleteProduct(String id) async {
-    await FirebaseService.deleteProduct(id);
+    _products.removeWhere((p) => p.id == id);
+    notifyListeners();
+    try {
+      await FirebaseService.deleteProduct(id);
+    } catch (e) {
+      debugPrint('Firestore deleteProduct error: $e');
+    }
   }
 
   // ─── Admin: Orders ─────────────────────────────────────────────────────────
@@ -925,6 +1071,7 @@ class StoreRepository extends ChangeNotifier {
   @override
   void dispose() {
     _productsSub?.cancel();
+    _categoriesSub?.cancel();
     _ordersSub?.cancel();
     _customersSub?.cancel();
     _reviewsSub?.cancel();
@@ -933,6 +1080,7 @@ class StoreRepository extends ChangeNotifier {
     _paymentsSub?.cancel();
     _settingsSub?.cancel();
     _cancelUserSubs();
+    _cancelAdminSubs();
     super.dispose();
   }
 }
