@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart'
 
 /// Default [FirebaseOptions] for use with your Firebase apps.
 ///
-/// Configured for your project: textiles-30534
+/// Configured for your project: textiles-85c65
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -31,46 +31,46 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBXrPBNEy9FffTSUzgo4mkHxtdkpr0PdYs',
-    appId: '1:2817293457:android:e8aa316f458984d3731330',
-    messagingSenderId: '2817293457',
-    projectId: 'textiles-30534',
-    storageBucket: 'textiles-30534.firebasestorage.app',
+    apiKey: 'AIzaSyAg5sQCbTixMg47A7utjk8OshbY8HMJlsI',
+    appId: '1:916649750296:android:e2b4d71973e7d6e037f86d',
+    messagingSenderId: '916649750296',
+    projectId: 'textiles-85c65',
+    storageBucket: 'textiles-85c65.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBXrPBNEy9FffTSUzgo4mkHxtdkpr0PdYs',
-    appId: '1:2817293457:android:e8aa316f458984d3731330',
-    messagingSenderId: '2817293457',
-    projectId: 'textiles-30534',
-    storageBucket: 'textiles-30534.firebasestorage.app',
+    apiKey: 'AIzaSyBQ_Gv7SKodwB_Osr71Xu-Q7l5qPmZl_tM',
+    appId: '1:916649750296:web:35c956a6d07ac50f37f86d',
+    messagingSenderId: '916649750296',
+    projectId: 'textiles-85c65',
+    storageBucket: 'textiles-85c65.firebasestorage.app',
     iosBundleId: 'com.textiles.textiles',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBXrPBNEy9FffTSUzgo4mkHxtdkpr0PdYs',
-    appId: '1:2817293457:android:e8aa316f458984d3731330',
-    messagingSenderId: '2817293457',
-    projectId: 'textiles-30534',
-    authDomain: 'textiles-30534.firebaseapp.com',
-    storageBucket: 'textiles-30534.firebasestorage.app',
+    apiKey: 'AIzaSyBQ_Gv7SKodwB_Osr71Xu-Q7l5qPmZl_tM',
+    appId: '1:916649750296:web:35c956a6d07ac50f37f86d',
+    messagingSenderId: '916649750296',
+    projectId: 'textiles-85c65',
+    authDomain: 'textiles-85c65.firebaseapp.com',
+    storageBucket: 'textiles-85c65.firebasestorage.app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyBXrPBNEy9FffTSUzgo4mkHxtdkpr0PdYs',
-    appId: '1:2817293457:android:e8aa316f458984d3731330',
-    messagingSenderId: '2817293457',
-    projectId: 'textiles-30534',
-    storageBucket: 'textiles-30534.firebasestorage.app',
+    apiKey: 'AIzaSyBQ_Gv7SKodwB_Osr71Xu-Q7l5qPmZl_tM',
+    appId: '1:916649750296:web:35c956a6d07ac50f37f86d',
+    messagingSenderId: '916649750296',
+    projectId: 'textiles-85c65',
+    storageBucket: 'textiles-85c65.firebasestorage.app',
     iosBundleId: 'com.textiles.textiles',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyBXrPBNEy9FffTSUzgo4mkHxtdkpr0PdYs',
-    appId: '1:2817293457:android:e8aa316f458984d3731330',
-    messagingSenderId: '2817293457',
-    projectId: 'textiles-30534',
-    authDomain: 'textiles-30534.firebaseapp.com',
-    storageBucket: 'textiles-30534.firebasestorage.app',
+    apiKey: 'AIzaSyBQ_Gv7SKodwB_Osr71Xu-Q7l5qPmZl_tM',
+    appId: '1:916649750296:web:35c956a6d07ac50f37f86d',
+    messagingSenderId: '916649750296',
+    projectId: 'textiles-85c65',
+    authDomain: 'textiles-85c65.firebaseapp.com',
+    storageBucket: 'textiles-85c65.firebasestorage.app',
   );
 }

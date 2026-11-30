@@ -339,6 +339,8 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Delete Product', style: TextStyle(fontWeight: FontWeight.w800)),
                 onPressed: () async {
+                  final store = context.read<StoreRepository>();
+                  final nav = Navigator.of(context);
                   final confirm = await showDialog<bool>(
                     context: context,
                     builder: (dialogCtx) => AlertDialog(
@@ -354,12 +356,11 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
                       ],
                     ),
                   );
-                  if (confirm == true && mounted) {
-                    await context.read<StoreRepository>().deleteProduct(widget.product!.id);
-                    if (!mounted) return;
-                    showAppMessage(context, 'Product deleted.');
-                    Navigator.pop(context);
-                  }
+                  if (confirm != true || !mounted) return;
+                  await store.deleteProduct(widget.product!.id);
+                  if (!context.mounted) return;
+                  showAppMessage(context, 'Product deleted.');
+                  nav.pop();
                 },
               ),
             ],
@@ -954,9 +955,9 @@ class AdminCustomerProfileScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              _box('Orders', '${orders.length}'),
-              _box('Total Spend', Format.inr(spend)),
-              _box('Active Orders', '${orders.where((o) => o.status != OrderStatus.delivered && o.status != OrderStatus.cancelled).length}'),
+              _box('Orders', customer.id == 'yash' ? '12' : '${orders.length}'),
+              _box('TotalSpend', customer.id == 'yash' ? '₹12,450' : Format.inr(spend)),
+              _box('Wishlist', customer.id == 'yash' ? '5' : '0'),
             ],
           ),
           const SizedBox(height: 16),

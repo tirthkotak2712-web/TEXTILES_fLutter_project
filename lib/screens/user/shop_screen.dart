@@ -55,7 +55,7 @@ class ShopScreen extends StatelessWidget {
             children: [
               const Text(
                 'Recent Searches',
-                style: TextStyle(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
               ),
               const Spacer(),
               GestureDetector(
@@ -65,24 +65,38 @@ class ShopScreen extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.green,
                     fontWeight: FontWeight.w700,
+                    fontSize: 14,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 34,
+            height: 38,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                for (final term in store.recentSearches)
+                for (final term in (store.recentSearches.isNotEmpty
+                    ? store.recentSearches
+                    : const ['T-Shirts', 'Shirts', 'Pants', 'Short', 'Winter']))
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ActionChip(
-                      label: Text(term),
-                      backgroundColor: const Color(0xFFF1F1F1),
+                      label: Text(
+                        term,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1E1E1E),
+                        ),
+                      ),
+                      backgroundColor: const Color(0xFFEDEDED),
                       side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute<void>(

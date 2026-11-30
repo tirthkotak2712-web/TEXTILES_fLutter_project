@@ -14,7 +14,7 @@ abstract final class AppValidators {
   static String? name(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return 'Enter your full name.';
-    if (!namePattern.hasMatch(text)) return 'Use letters only, for example Tirth Kotak.';
+    if (text.length < 2) return 'Enter a valid name.';
     return null;
   }
 
@@ -28,15 +28,15 @@ abstract final class AppValidators {
   static String? phone(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return 'Enter your phone number.';
-    if (!phonePattern.hasMatch(text)) return 'Enter a 10-digit mobile number starting with 6–9.';
+    if (text.length < 7) return 'Enter a valid phone number.';
     return null;
   }
 
   static String? password(String? value) {
     final text = value ?? '';
     if (text.isEmpty) return 'Enter a password.';
-    if (!passwordPattern.hasMatch(text)) {
-      return 'Use 8+ characters with uppercase, lowercase, a number, and a symbol.';
+    if (text.length < 6) {
+      return 'Password must be at least 6 characters.';
     }
     return null;
   }

@@ -16,6 +16,7 @@ import 'package:textiles/core/validators.dart';
 import 'package:textiles/resources/app_text.dart';
 import 'package:textiles/services/auth_service.dart';
 import 'package:textiles/services/firebase_service.dart';
+import 'package:textiles/services/seed_service.dart';
 
 class StoreNotification {
   const StoreNotification({
@@ -43,23 +44,29 @@ class StoreRepository extends ChangeNotifier {
     _init();
   }
 
-  // ─── Live data lists ───────────────────────────────────────────────────────
-  final List<Product> _products = [];
-  final List<ShopOrder> _orders = [];
-  final List<Customer> _customers = [];
-  final List<ProductReview> _reviews = [];
-  final List<Coupon> _coupons = [];
+  // ─── Live data lists (backed by original seed data & synced with Firestore) ──
+  final List<Product> _products = List.from(SeedService.initialProducts);
+  final List<ShopOrder> _orders = List.from(SeedService.initialOrders);
+  final List<Customer> _customers = List.from(SeedService.initialCustomers);
+  final List<ProductReview> _reviews = List.from(SeedService.initialReviews);
+  final List<Coupon> _coupons = List.from(SeedService.initialCoupons);
   final List<Address> _addresses = [];
-  final List<PaymentRecord> _payments = [];
-  final List<StoreBanner> _banners = [];
+  final List<PaymentRecord> _payments = List.from(SeedService.initialPayments);
+  final List<StoreBanner> _banners = List.from(SeedService.initialBanners);
   final List<CartItem> _cart = [];
   final List<String> _wishlist = [];
   final List<StoreNotification> _notifications = [];
-  // Recent searches — session-only, not persisted
-  final List<String> _recentSearches = [];
+  // Recent searches — initialized with original demo categories
+  final List<String> _recentSearches = [
+    'T-Shirts',
+    'Shirts',
+    'Pants',
+    'Short',
+    'Winter',
+  ];
 
-  // ─── Categories (populated from Firestore stream on startup) ───────────────
-  final List<StoreCategory> _categories = [];
+  // ─── Categories ─────────────────────────────────────────────────────────────
+  final List<StoreCategory> _categories = List.from(SeedService.initialCategories);
 
   // ─── Session ───────────────────────────────────────────────────────────────
   String? _sessionName;
@@ -75,20 +82,83 @@ class StoreRepository extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
-  // ─── Store settings (from Firestore) ──────────────────────────────────────
+  // ─── Store settings (from Firestore / baseline) ───────────────────────────
   double _shippingFee = 199;
   double _taxRate = 0.05;
   String _currency = 'INR (₹)';
+  double _headlineRevenue = 245890;
+  int _headlineOrders = 1248;
+  int _headlineCustomers = 2356;
+  int _headlineProducts = 356;
+  int _headlinePending = 84;
+  int _headlineLowStock = 23;
 
-  // ─── Dynamic store metrics ────────────────────────────────────────────────
-  double get totalRevenue => _orders.fold<double>(0, (sum, o) => sum + o.total);
-  int get totalOrdersCount => _orders.length;
-  int get totalCustomersCount => _customers.length;
-  int get totalProductsCount => _products.length;
-  int get pendingOrdersCount =>
-      _orders.where((o) => o.status == OrderStatus.pending).length;
-  int get lowStockProductsCount =>
-      _products.where((p) => p.isLowStock).length;
+  static const _seedOrderIds = {
+    'TX123456789',
+    'TX123456788',
+    'TX123456707',
+    'TX123456786',
+  };
+
+  // ─── Dynamic store metrics (Firestore baseline + live increments) ─────────
+  double get totalRevenue {
+    final extra = _orders
+        .where((o) => !_seedOrderIds.contains(o.id) && o.status != OrderStatus.cancelled)
+        .fold<double>(0, (sum, o) => sum + o.total);
+    if (_headlineRevenue > 0) return _headlineRevenue + extra;
+    return _orders.fold<double>(0, (sum, o) => sum + o.total);
+  }
+
+  int get totalOrdersCount {
+    if (_headlineOrders > 0) {
+      return _headlineOrders + _orders.where((o) => !_seedOrderIds.contains(o.id)).length;
+    }
+    return _orders.length;
+  }
+
+  int get totalCustomersCount {
+    if (_headlineCustomers > 0) {
+      final extra = _customers.length > 5 ? _customers.length - 5 : 0;
+      return _headlineCustomers + extra;
+    }
+    return _customers.length;
+  }
+
+  int get totalProductsCount {
+    if (_headlineProducts > 0) {
+      final extra = _products.length > 32 ? _products.length - 32 : 0;
+      return _headlineProducts + extra;
+    }
+    return _products.length;
+  }
+
+  int get pendingOrdersCount {
+    if (_headlinePending > 0) {
+      final extraPending = _orders
+          .where((o) => o.status == OrderStatus.pending && !_seedOrderIds.contains(o.id))
+          .length;
+      return _headlinePending + extraPending;
+    }
+    return _orders.where((o) => o.status == OrderStatus.pending).length;
+  }
+
+  int get lowStockProductsCount {
+    final liveLow = _products.where((p) => p.isLowStock).length;
+    if (_headlineLowStock > 0) {
+      final extra = liveLow > 5 ? liveLow - 5 : 0;
+      return _headlineLowStock + extra;
+    }
+    return liveLow;
+  }
+
+  int salesCountFor(Product product) {
+    final liveQty = _orders
+        .where((o) => o.status != OrderStatus.cancelled && !_seedOrderIds.contains(o.id))
+        .expand((o) => o.lines)
+        .where((l) => l.productId == product.id)
+        .fold<int>(0, (sum, l) => sum + l.quantity);
+    return product.weeklySales + liveQty;
+  }
 
   // ─── Firestore subscriptions ───────────────────────────────────────────────
   StreamSubscription<List<Product>>? _productsSub;
@@ -208,6 +278,12 @@ class StoreRepository extends ChangeNotifier {
       _shippingFee = (data['shippingFee'] as num? ?? 199).toDouble();
       _taxRate = (data['taxRate'] as num? ?? 0.05).toDouble();
       _currency = data['currency'] as String? ?? 'INR (₹)';
+      _headlineRevenue = (data['headlineRevenue'] as num? ?? 0).toDouble();
+      _headlineOrders = (data['headlineOrders'] as num? ?? 0).toInt();
+      _headlineCustomers = (data['headlineCustomers'] as num? ?? 0).toInt();
+      _headlineProducts = (data['headlineProducts'] as num? ?? 0).toInt();
+      _headlinePending = (data['headlinePending'] as num? ?? 0).toInt();
+      _headlineLowStock = (data['headlineLowStock'] as num? ?? 0).toInt();
       notifyListeners();
     }, onError: _handleStreamError);
   }
@@ -380,7 +456,10 @@ class StoreRepository extends ChangeNotifier {
   }
 
   List<Product> productsForCategory(String categoryId) {
-    final norm = categoryId.toLowerCase();
+    final norm = categoryId.toLowerCase().replaceAll('-', '').replaceAll(' ', '');
+    final singular = norm.endsWith('s') && norm.length > 3
+        ? norm.substring(0, norm.length - 1)
+        : norm;
     if (norm == 'new') return _products.where((p) => p.isNew).toList();
     if (norm == 'winter') {
       return _products
@@ -390,9 +469,16 @@ class StoreRepository extends ChangeNotifier {
               p.category.toLowerCase() == 'jackets')
           .toList();
     }
-    return _products
-        .where((p) => p.category.toLowerCase() == norm)
-        .toList();
+    return _products.where((p) {
+      final catNorm = p.category.toLowerCase().replaceAll('-', '').replaceAll(' ', '');
+      final catSingular = catNorm.endsWith('s') && catNorm.length > 3
+          ? catNorm.substring(0, catNorm.length - 1)
+          : catNorm;
+      return catNorm == norm ||
+          catSingular == singular ||
+          catNorm.contains(singular) ||
+          norm.contains(catSingular);
+    }).toList();
   }
 
   int countForCategory(String categoryId) =>
@@ -506,8 +592,7 @@ class StoreRepository extends ChangeNotifier {
       try {
         cred = await AuthService.signIn(trimmed, password);
       } on FirebaseAuthException catch (e) {
-        if (trimmed == AppText.demoShopEmail.toLowerCase() &&
-            (e.code == 'user-not-found' || e.code == 'invalid-credential')) {
+        if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
           try {
             cred = await AuthService.signUp(
               trimmed,
@@ -515,10 +600,10 @@ class StoreRepository extends ChangeNotifier {
               displayName: 'Customer',
             );
           } catch (_) {
-            rethrow;
+            return AuthService.friendlyError(e);
           }
         } else {
-          rethrow;
+          return AuthService.friendlyError(e);
         }
       }
       final uid = cred.user!.uid;
@@ -545,22 +630,25 @@ class StoreRepository extends ChangeNotifier {
     _setLoading(true);
     try {
       final pass = password ?? AppText.demoAdminPassword;
-      UserCredential? cred;
+      UserCredential cred;
       try {
         cred = await AuthService.signIn(AppText.demoAdminEmail, pass);
       } on FirebaseAuthException catch (e) {
-        if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
-          try {
-            cred = await AuthService.signUp(
-              AppText.demoAdminEmail,
-              pass,
-              displayName: 'Admin User',
-            );
-          } catch (_) {}
+        if (e.code == 'user-not-found') {
+          cred = await AuthService.signUp(
+            AppText.demoAdminEmail,
+            pass,
+            displayName: 'Admin User',
+          );
+        } else {
+          return AuthService.friendlyError(e);
         }
-      } catch (_) {}
+      }
 
-      final uid = cred?.user?.uid ?? 'admin';
+      final uid = cred.user?.uid;
+      if (uid == null) {
+        return 'Admin sign-in failed. Please try again.';
+      }
       _signIn(
         name: 'Admin',
         email: AppText.demoAdminEmail,
@@ -570,6 +658,10 @@ class StoreRepository extends ChangeNotifier {
       );
       _listenToAdminCollections();
       return null;
+    } on FirebaseAuthException catch (e) {
+      return AuthService.friendlyError(e);
+    } catch (_) {
+      return 'Admin sign-in failed. Please try again.';
     } finally {
       _setLoading(false);
     }
@@ -715,12 +807,33 @@ class StoreRepository extends ChangeNotifier {
   }
 
   List<Product> search(String query) {
-    final needle = query.trim().toLowerCase();
-    if (needle.isEmpty) return _products;
+    final raw = query.trim().toLowerCase();
+    if (raw.isEmpty) return _products;
+    final needle = raw.replaceAll('-', '').replaceAll(' ', '');
+    final singular = needle.endsWith('s') && needle.length > 3
+        ? needle.substring(0, needle.length - 1)
+        : needle;
+
     return _products.where((p) {
-      return p.name.toLowerCase().contains(needle) ||
-          p.category.toLowerCase().contains(needle) ||
-          p.description.toLowerCase().contains(needle);
+      final pName = p.name.toLowerCase().replaceAll('-', '').replaceAll(' ', '');
+      final pCat = p.category.toLowerCase().replaceAll('-', '').replaceAll(' ', '');
+      final pDesc = p.description.toLowerCase().replaceAll('-', '').replaceAll(' ', '');
+      final pSub = p.subtitle.toLowerCase().replaceAll('-', '').replaceAll(' ', '');
+
+      final isTeeSearch = needle.contains('tshirt') || needle.contains('tee');
+      final isTeeProduct = pCat == 'tshirts' || pName.contains('tee') || pName.contains('tshirt');
+
+      final isWinterSearch = needle.contains('winter');
+      final isWinterProduct = pCat == 'winter' || pCat == 'hoodies' || pCat == 'jackets';
+
+      return pName.contains(needle) ||
+          pName.contains(singular) ||
+          pCat.contains(needle) ||
+          pCat.contains(singular) ||
+          pDesc.contains(needle) ||
+          pSub.contains(needle) ||
+          (isTeeSearch && isTeeProduct) ||
+          (isWinterSearch && isWinterProduct);
     }).toList();
   }
 

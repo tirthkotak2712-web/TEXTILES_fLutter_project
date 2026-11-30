@@ -14,8 +14,8 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuthenticated() && (
-        (request.auth.token.keys().hasAny(['admin']) && request.auth.token.admin == true) ||
-        (request.auth.token.keys().hasAny(['email']) && request.auth.token.email == 'admin@textiles.com') ||
+        ('admin' in request.auth.token && request.auth.token.admin == true) ||
+        ('email' in request.auth.token && request.auth.token.email == 'admin@textiles.com') ||
         exists(/databases/$(database)/documents/roles_admins/$(request.auth.uid))
       );
     }
@@ -111,7 +111,7 @@ service cloud.firestore {
 
     // ─── Default Deny ────────────────────────────────────────────────────────
     match /{document=**} {
-      allow read, write: false;
+      allow read, write: if false;
     }
   }
 }

@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "2817293457",
-    "project_id": "textiles-30534",
-    "storage_bucket": "textiles-30534.firebasestorage.app"
+    "project_number": "916649750296",
+    "project_id": "textiles-85c65",
+    "storage_bucket": "textiles-85c65.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:2817293457:android:e8aa316f458984d3731330",
+        "mobilesdk_app_id": "1:916649750296:android:e2b4d71973e7d6e037f86d",
         "android_client_info": {
           "package_name": "com.textiles.textiles"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBXrPBNEy9FffTSUzgo4mkHxtdkpr0PdYs"
+          "current_key": "AIzaSyAg5sQCbTixMg47A7utjk8OshbY8HMJlsI"
         }
       ],
       "services": {

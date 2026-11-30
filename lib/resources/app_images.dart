@@ -4,11 +4,17 @@ abstract final class AppImages {
   static const logo = 'assets/images/logo.png';
   static const orderCheck = 'assets/images/check_status.png';
 
-  static const categoryTshirts = 'assets/images/T-shirts.jpeg';
-  static const categoryShirts = 'assets/images/Shirts.jpeg';
-  static const categoryPants = 'assets/images/Pants.jpeg';
-  static const categoryShort = 'assets/images/short.jpeg';
-  static const categoryWinter = 'assets/images/Winter.jpeg';
+  static const categoryTshirts = 'assets/images/category_card_tshirts.png';
+  static const categoryShirts = 'assets/images/category_card_shirts.png';
+  static const categoryPants = 'assets/images/category_card_pants.png';
+  static const categoryShort = 'assets/images/category_card_short.png';
+  static const categoryWinter = 'assets/images/category_card_winter.png';
+
+  static const categoryCardTshirts = 'assets/images/category_card_tshirts.png';
+  static const categoryCardShirts = 'assets/images/category_card_shirts.png';
+  static const categoryCardPants = 'assets/images/category_card_pants.png';
+  static const categoryCardShort = 'assets/images/category_card_short.png';
+  static const categoryCardWinter = 'assets/images/category_card_winter.png';
 
   static const monkeyTee = 'assets/images/monkey_tee.jpg';
   static const scribbleHoodie = 'assets/images/scribble_hoodie.jpg';

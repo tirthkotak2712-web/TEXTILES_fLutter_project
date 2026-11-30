@@ -11,5 +11,5 @@
   static const demoShopEmail = 'tirthkotak2712@gmail.com';
   static const demoShopPassword = 'textiles';
   static const demoAdminEmail = 'admin@textiles.com';
-  static const demoAdminPassword = 'admin123';
+  static const demoAdminPassword = 'Admin@123';
 }
