@@ -81,12 +81,13 @@ class ShopOrder {
   double get total => subtotal + shipping + tax;
 
   ShopOrder copyWith({
+    String? id,
     OrderStatus? status,
     Map<OrderStatus, DateTime>? timeline,
     String? paymentStatus,
   }) {
     return ShopOrder(
-      id: id,
+      id: id ?? this.id,
       customerId: customerId,
       customerName: customerName,
       placedAt: placedAt,
